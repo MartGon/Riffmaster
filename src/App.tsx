@@ -27,7 +27,7 @@ import { Transport } from './components/Transport'
 import { TunerPanel } from './components/TunerPanel'
 import { TuningPicker } from './components/TuningPicker'
 import { isAppleTouch, preferPlayback } from './lib/audioSession'
-import { onFilesOpened, takeSharedBatch, takeSharedFiles } from './lib/incoming'
+import { onFilesOpened, receiveShared, takeSharedBatch } from './lib/incoming'
 import { clampSpeed } from './lib/format'
 import { isControlKey, loadPedalKeys, nextSection, pedalKeyAction, type PedalKeys, savePedalKeys } from './lib/pedal'
 import { loadPrefs, MAX_VOLUME, savePrefs } from './lib/prefs'
@@ -167,6 +167,12 @@ export default function App() {
   // Sync is optional and runs in the background; changes from other devices refresh the list.
   const refreshLibrary = library.refresh
   useEffect(() => startSync(() => void refreshLibrary()), [refreshLibrary])
+  // Files opened with the installed app are added in a window of their own.
+  useEffect(() => {
+    const onFocus = () => void refreshLibrary()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [refreshLibrary])
   /** Ends listening back at once: a take must find the player as the player left it. */
   const stopListeningNow = useRef<() => void>(() => {})
   const practice = usePractice(api, state, marksRef, {
@@ -278,6 +284,7 @@ export default function App() {
     void saveSongSettings(pending.id, JSON.parse(pending.json) as SongSettings)
   }, [])
 
+  const leavePractice = useRef<() => void>(() => {})
   const openNow = useCallback(
     async (song: Song, edit = false, step?: PlanStep): Promise<boolean> => {
       // A choice made a moment ago belongs to the song being left.
@@ -288,6 +295,8 @@ export default function App() {
         void library.refresh()
         return false
       }
+      // A take still running, or waiting to be scored, is of the song being left.
+      leavePractice.current()
       setNotice(null)
       setPlanStepId(step?.id ?? null)
       setPlanKeeps(
@@ -338,7 +347,7 @@ export default function App() {
 
   const addFiles = useCallback(
     async (files: File[]) => {
-      if (files.length === 0) return
+      if (files.length === 0) return null
       setBusy(true)
       const result = await library.addFiles(files)
       setBusy(false)
@@ -351,6 +360,7 @@ export default function App() {
       setNotice(problems.length > 0 ? problems.join(' ') : null)
       // A single new file opens straight away; several just land in the list.
       if (files.length === 1 && result.added.length === 1) open(result.added[0])
+      return result
     },
     [library, open],
   )
@@ -488,6 +498,11 @@ export default function App() {
     practice.state.phase === 'following' ||
     practice.state.phase === 'starting' ||
     practice.state.trainer.running
+  useEffect(() => {
+    leavePractice.current = () => {
+      if (practiceBusy) practice.actions.closePanel()
+    }
+  })
   // Practice, editing, another song or track, or closing the panel take the player over.
   const listeningTo = listen.state.takeId
   const stopListening = listen.actions.stop
@@ -699,11 +714,17 @@ export default function App() {
   useEffect(() => {
     const add = (files: File[]) => {
       setFindOnlineOpen(false)
-      void incoming.current(files)
+      return incoming.current(files)
     }
-    onFilesOpened(add, () => setNotice('The file could not be opened.'))
+    onFilesOpened((files) => void add(files), () => setNotice('The file could not be opened.'))
+    const failed = () => setNotice('The shared file could not be received. Add it with Add files instead.')
     const batch = takeSharedBatch()
-    if (batch !== null) takeSharedFiles(batch).then(add, () => setNotice('The shared file could not be received. Add it with Add files instead.'))
+    if (batch === 'failed') failed()
+    receiveShared(
+      batch,
+      (names) => window.confirm(`Add ${names.join(', ')} to the library?`),
+      async (files) => (await add(files))?.storageError === null,
+    ).catch(failed)
   }, [])
 
   /** Opens a step of today's plan: its song, track, bars on a loop and tempo, with practice ready. */

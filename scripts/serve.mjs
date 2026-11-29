@@ -34,6 +34,12 @@ const types = {
 
 function handle(request, response) {
   const url = new URL(request.url ?? '/', 'http://localhost')
+  // Files are shared to the service worker; without it they cannot be received (vercel.json does the same).
+  if (url.pathname === '/share') {
+    request.resume()
+    response.writeHead(303, { Location: '/?shared=failed' }).end()
+    return
+  }
   let file = path.join(root, decodeURIComponent(url.pathname))
   if (!file.startsWith(root)) {
     response.writeHead(403).end()

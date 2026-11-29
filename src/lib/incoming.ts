@@ -5,6 +5,8 @@
  */
 
 const SHARED_CACHE = 'shared-files'
+/** Shared files that could not be added are tried again for this long. */
+const KEEP_MS = 24 * 60 * 60 * 1000
 
 interface LaunchQueue {
   setConsumer(consumer: (params: { files?: readonly FileSystemFileHandle[] }) => void): void
@@ -29,19 +31,43 @@ export function takeSharedBatch(): string | null {
   return batch
 }
 
-/** The files of a batch, in the order they were shared, which are then no longer kept for it. Throws when there are none. */
-export async function takeSharedFiles(batch: string): Promise<File[]> {
-  const cache = await caches.open(SHARED_CACHE)
-  const at = (request: Request) => Number(new URL(request.url).pathname.split('/')[3])
-  const kept = (await cache.keys())
-    .filter((request) => new URL(request.url).pathname.split('/')[2] === batch)
-    .sort((a, b) => at(a) - at(b))
-  const files: File[] = []
-  for (const request of kept) {
-    const response = await cache.match(request)
-    if (response) files.push(new File([await response.blob()], decodeURIComponent(response.headers.get('X-File-Name') ?? 'Shared tab')))
-  }
-  if (files.length === 0) throw new Error('Nothing was shared')
-  for (const request of kept) await cache.delete(request)
-  return files
+/**
+ * Adds what was shared: the batch this page was opened for, and any left
+ * from before because the page was closed or storage failed. `add` says
+ * whether the files are dealt with; until then they are kept. Any website
+ * can send files here from a browser tab, so `confirm` is asked first
+ * unless the installed app was opened to receive them.
+ */
+export async function receiveShared(
+  opened: string | null,
+  confirm: (names: string[]) => boolean,
+  add: (files: File[]) => Promise<boolean>,
+): Promise<void> {
+  // Neither exists on a page opened without HTTPS, where nothing can be shared either.
+  if (!('caches' in window) || !('locks' in navigator) || !(await caches.has(SHARED_CACHE))) return
+  // One window at a time, so none adds what another is adding.
+  await navigator.locks.request(SHARED_CACHE, async () => {
+    const cache = await caches.open(SHARED_CACHE)
+    const batches = new Map<string, { index: number; request: Request }[]>()
+    for (const request of await cache.keys()) {
+      const [, , batch, index] = new URL(request.url).pathname.split('/')
+      if (Date.now() - Number(batch.split('-')[0]) < KEEP_MS) {
+        batches.set(batch, [...(batches.get(batch) ?? []), { index: Number(index), request }])
+      } else await cache.delete(request)
+    }
+    // What was just shared comes last, so it is what ends up open.
+    const order = [...batches].sort(([a], [b]) => Number(a === opened) - Number(b === opened) || a.localeCompare(b))
+    for (const [batch, entries] of order) {
+      entries.sort((a, b) => a.index - b.index)
+      const files: File[] = []
+      for (const { request } of entries) {
+        const response = await cache.match(request)
+        if (response) files.push(new File([await response.blob()], decodeURIComponent(response.headers.get('X-File-Name') ?? '') || 'Shared tab'))
+      }
+      const trusted = batch === opened && window.matchMedia('(display-mode: standalone)').matches
+      const wanted = trusted || confirm(files.map((file) => file.name))
+      if (wanted && !(await add(files))) continue
+      for (const { request } of entries) await cache.delete(request)
+    }
+  })
 }

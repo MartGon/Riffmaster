@@ -26,6 +26,12 @@ offline once a song has been opened.
   result as a `.gp` file.
 - **Built-in exercises:** scales in five positions and any key, spider and other finger
   exercises, arpeggios and chord changes.
+- **Find online:** opens the search of a tab site; what is downloaded there is added to the
+  library by hand. The app never contacts the sites itself.
+- **Opening and sharing files:** once installed, the app can open tab files on a computer
+  (Chrome, Edge) and receive files shared to it on Android. Sharing starts the app afresh, so
+  stop a take and save edits first. Both need the app to have been opened once and to have
+  stored itself for offline use.
 - **Library:** songs are stored in the browser (IndexedDB), with their settings and
   practice history, and work offline.
 - **Sync (optional):** sign in to keep the library the same on several devices, through
