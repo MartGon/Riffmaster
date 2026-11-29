@@ -1,6 +1,7 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, useId, useRef, useState } from 'react'
 import { siteLink, TAB_SITES } from '../lib/tabSites'
 import { Icon } from './Icon'
+import { useModal } from '../lib/useModal'
 
 interface Props {
   /** Opens the file picker, for the file just downloaded. */
@@ -15,10 +16,7 @@ export function FindOnlineDialog({ onAdd, onClose }: Props) {
   const id = useId()
   const [query, setQuery] = useState('')
 
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+  useModal(dialog)
 
   // Enter goes on to the sites rather than choosing one.
   const submit = (event: FormEvent) => {

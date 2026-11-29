@@ -15,6 +15,7 @@ import {
 import { useFindNote } from '../exercises/useFindNote'
 import { useWakeLock } from '../lib/wakeLock'
 import { noteName } from '../tuner/tuning'
+import { useModal } from '../lib/useModal'
 
 interface Props {
   onClose: () => void
@@ -28,10 +29,7 @@ export function FindNoteDialog({ onClose }: Props) {
   const id = useId()
   const { view, settings, best, changeSettings, start, stop } = useFindNote()
 
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+  useModal(dialog)
 
   const open = (GAME_TUNINGS.find((item) => item.id === settings.tuning) ?? GAME_TUNINGS[0]).open
   const bestScore = best[bestKey(settings)]

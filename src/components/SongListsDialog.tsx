@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { cleanListName, listsOf, MAX_LIST_NAME } from '../library/lists'
 import type { Song } from '../library/types'
+import { useModal } from '../lib/useModal'
 
 interface Props {
   song: Song
@@ -30,10 +31,7 @@ export function SongListsDialog({ song, lists, onChange, onClose }: Props) {
   /** The box or button last used, given the keyboard back once saving no longer disables it. */
   const used = useRef<HTMLElement | null>(null)
 
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+  useModal(dialog)
 
   useEffect(() => {
     if (busy || !used.current) return

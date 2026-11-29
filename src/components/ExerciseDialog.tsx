@@ -1,5 +1,6 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, useId, useRef, useState } from 'react'
 import { type BuiltExercise, buildExercise, EXERCISES, initialValues } from '../exercises/catalogue'
+import { useModal } from '../lib/useModal'
 
 interface Props {
   /** Opens the written-out exercise; resolves to an error message, or nothing when it worked. */
@@ -24,10 +25,7 @@ export function ExerciseDialog({ onOpen, onClose }: Props) {
   const [busy, setBusy] = useState(false)
   const id = useId()
 
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+  useModal(dialog)
 
   const exercise = EXERCISES.find((item) => item.id === exerciseId) ?? EXERCISES[0]
   const values = { ...initialValues(exercise), ...chosen[exercise.id] }

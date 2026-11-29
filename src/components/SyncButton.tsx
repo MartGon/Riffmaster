@@ -1,6 +1,7 @@
-import { type FormEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { type FormEvent, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { getSyncState, onSyncState, signIn, signOut, type SyncState, syncNow } from '../sync/sync'
 import { Icon, type IconName } from './Icon'
+import { useModal } from '../lib/useModal'
 
 const icons: Record<SyncState['status'], IconName> = {
   unavailable: 'cloud',
@@ -67,10 +68,7 @@ function SyncDialog({ state, onClose }: { state: SyncState; onClose: () => void 
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+  useModal(dialog)
   const signedIn = state.status !== 'signed-out' && state.status !== 'starting'
 
   const submit = async (event: FormEvent) => {

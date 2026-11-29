@@ -1,4 +1,5 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, useId, useRef, useState } from 'react'
+import { useModal } from '../lib/useModal'
 import {
   assignPedalKey,
   canAssign,
@@ -28,10 +29,7 @@ export function PedalDialog({ keys, onChange, onClose }: Props) {
   const [listening, setListening] = useState<PedalAction | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+  useModal(dialog)
 
   const onKeyDown = (event: KeyboardEvent) => {
     // Escape held down after giving up on a key must not close the dialog too.

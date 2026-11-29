@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef } from 'react'
+import { useId, useRef } from 'react'
 import type { Mark } from '../practice/grades'
 import { TIMING_LEEWAYS } from '../practice/matching'
 import { DELAY_SOURCE_TEXT, type TakeDetails } from '../practice/takeReport'
 import { Shape } from './GradeShape'
+import { useModal } from '../lib/useModal'
 
 interface Props {
   details: TakeDetails
@@ -27,10 +28,7 @@ export function TakeReportDialog({ details, onSave, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
 
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+  useModal(dialog)
 
   const { summary, rows, looping } = details
   const leeway = TIMING_LEEWAYS.find((item) => item.id === details.leeway)?.label ?? details.leeway

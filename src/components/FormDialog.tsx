@@ -1,4 +1,5 @@
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, type ReactNode, useId, useRef, useState } from 'react'
+import { useModal } from '../lib/useModal'
 
 export type FieldValue = string
 
@@ -37,10 +38,7 @@ export function FormDialog({ title, fields, initial, submitLabel, intro, onField
   const [busy, setBusy] = useState(false)
   const id = useId()
 
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+  useModal(dialog)
 
   const change = (name: string, value: FieldValue) => {
     setValues((current) => {
@@ -135,10 +133,7 @@ interface ChoiceProps {
 export function ChoiceDialog({ title, children, choices, onClose }: ChoiceProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+  useModal(dialog)
   return (
     <dialog
       ref={dialog}
@@ -177,10 +172,7 @@ interface MenuProps {
 export function MenuDialog({ title, items, onClose }: MenuProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+  useModal(dialog)
   return (
     <dialog
       ref={dialog}

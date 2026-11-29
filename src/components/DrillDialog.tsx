@@ -1,5 +1,6 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
+import { type FormEvent, useId, useRef, useState } from 'react'
 import type { DrillChoices, DrillOptions } from '../exercises/drill'
+import { useModal } from '../lib/useModal'
 
 interface Props {
   /** "Bar 9" or "Bars 9–12". */
@@ -23,10 +24,7 @@ export function DrillDialog({ label, options, onCreate, onClose }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    const element = dialog.current
-    if (element && !element.open) element.showModal()
-  }, [])
+  useModal(dialog)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
