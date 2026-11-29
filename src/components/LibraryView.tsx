@@ -22,6 +22,8 @@ interface Props {
   /** Shows the built-in exercises. */
   onExercises: () => void
   onFindNote: () => void
+  /** Looks for tabs on other sites. */
+  onFindOnline: () => void
   /** Today's practice plan, shown above the list. */
   plan: ReactNode
   /** The list shown, or null for the whole library. */
@@ -85,6 +87,7 @@ export function LibraryView({
   onNew,
   onExercises,
   onFindNote,
+  onFindOnline,
   plan,
   list: wanted,
   onShowList,
@@ -123,6 +126,10 @@ export function LibraryView({
             <Icon name="plus" />
             Add files
           </button>
+          <button type="button" className="button" disabled={busy} onClick={onFindOnline}>
+            <Icon name="search" />
+            Find online
+          </button>
           <button type="button" className="button" disabled={busy} onClick={onNew}>
             <Icon name="edit" />
             New tab
@@ -159,6 +166,10 @@ export function LibraryView({
           <button type="button" className="button" disabled={busy} onClick={onFindNote}>
             <Icon name="exercise" />
             Find the note
+          </button>
+          <button type="button" className="button" disabled={busy} onClick={onFindOnline}>
+            <Icon name="search" />
+            Find online
           </button>
           <button type="button" className="button" disabled={busy} onClick={onNew}>
             <Icon name="edit" />

@@ -4,6 +4,7 @@ import { DrillDialog } from './components/DrillDialog'
 import { EditorPanel } from './components/EditorPanel'
 import { ExerciseDialog } from './components/ExerciseDialog'
 import { FindNoteDialog } from './components/FindNoteDialog'
+import { FindOnlineDialog } from './components/FindOnlineDialog'
 import { GuitarSetupPicker } from './components/GuitarSetupPicker'
 import { SongListsDialog } from './components/SongListsDialog'
 import { addToList, allLists, cleanListName, deleteList, type ListChanges, moveInList, removeFromList, renameList, songsInList } from './library/lists'
@@ -26,6 +27,7 @@ import { Transport } from './components/Transport'
 import { TunerPanel } from './components/TunerPanel'
 import { TuningPicker } from './components/TuningPicker'
 import { isAppleTouch, preferPlayback } from './lib/audioSession'
+import { onFilesOpened, takeSharedBatch, takeSharedFiles } from './lib/incoming'
 import { clampSpeed } from './lib/format'
 import { isControlKey, loadPedalKeys, nextSection, pedalKeyAction, type PedalKeys, savePedalKeys } from './lib/pedal'
 import { loadPrefs, MAX_VOLUME, savePrefs } from './lib/prefs'
@@ -199,6 +201,7 @@ export default function App() {
   const [newTabOpen, setNewTabOpen] = useState(false)
   const [exercisesOpen, setExercisesOpen] = useState(false)
   const [findNoteOpen, setFindNoteOpen] = useState(false)
+  const [findOnlineOpen, setFindOnlineOpen] = useState(false)
   /** The list the library shows; the song whose lists are being changed; the list being renamed. */
   const [libraryList, setLibraryList] = useState<string | null>(null)
   const [listsFor, setListsFor] = useState<string | null>(null)
@@ -688,6 +691,21 @@ export default function App() {
     }
   }, [addFiles])
 
+  // Files opened with the installed app, or shared to it, are added as dropped ones are.
+  const incoming = useRef(addFiles)
+  useEffect(() => {
+    incoming.current = addFiles
+  })
+  useEffect(() => {
+    const add = (files: File[]) => {
+      setFindOnlineOpen(false)
+      void incoming.current(files)
+    }
+    onFilesOpened(add, () => setNotice('The file could not be opened.'))
+    const batch = takeSharedBatch()
+    if (batch !== null) takeSharedFiles(batch).then(add, () => setNotice('The shared file could not be received. Add it with Add files instead.'))
+  }, [])
+
   /** Opens a step of today's plan: its song, track, bars on a loop and tempo, with practice ready. */
   const runPlanStep = async (step: PlanStep) => {
     // A second press while the first is still adding the exercise would add it twice.
@@ -1096,6 +1114,7 @@ export default function App() {
           onNew={() => setNewTabOpen(true)}
           onExercises={() => setExercisesOpen(true)}
           onFindNote={() => setFindNoteOpen(true)}
+          onFindOnline={() => setFindOnlineOpen(true)}
           onDelete={(song) => {
             if (window.confirm(`Remove "${song.title}" from the library?`)) {
               void library.remove(song.id)
@@ -1263,6 +1282,8 @@ export default function App() {
           }}
         />
       )}
+
+      {findOnlineOpen && <FindOnlineDialog onAdd={openPicker} onClose={() => setFindOnlineOpen(false)} />}
 
       {findNoteOpen && <FindNoteDialog onClose={() => setFindNoteOpen(false)} />}
 

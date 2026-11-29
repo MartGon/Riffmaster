@@ -553,20 +553,18 @@ button:disabled {
 
 .library-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
   margin-bottom: 16px;
 }
 
-/* On a phone the three buttons get a row of their own, under the heading. */
-@media (max-width: 480px) {
-  .library-head {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
+.library-head .library-buttons {
+  justify-content: flex-start;
+}
 
+/* On a phone the buttons share two full rows. */
+@media (max-width: 480px) {
   .library-head .library-buttons {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -576,6 +574,10 @@ button:disabled {
   .library-head .button {
     justify-content: center;
     padding: 8px 4px;
+  }
+
+  .library-head .button.primary {
+    grid-column: span 2;
   }
 }
 
@@ -1892,6 +1894,29 @@ input[type='range'] {
 }
 
 /* Dialogs */
+
+.tab-sites {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tab-sites li {
+  display: grid;
+  gap: 4px;
+}
+
+.tab-sites .button {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tab-site-hint {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
 
 .sync-button.sync-syncing svg {
   animation: sync-spin 1.2s linear infinite;

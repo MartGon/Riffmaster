@@ -20,7 +20,9 @@ const { count, size, warnings } = await generateSW({
     'soundfont/sonivox.sf3',
     soundBank,
   ],
-  globIgnores: ['font/Bravura.svg', 'sw.js', 'workbox-*.js'],
+  globIgnores: ['font/Bravura.svg', 'sw.js', 'workbox-*.js', 'share-target.js'],
+  // Receives files shared to the installed app.
+  importScripts: ['/share-target.js'],
   maximumFileSizeToCacheInBytes: 40 * 1024 * 1024,
   navigateFallback: '/index.html',
   // A new version takes over as soon as it has been downloaded.
