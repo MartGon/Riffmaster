@@ -95,7 +95,7 @@ async function loop() {
   check('loop: a second pass starts after the first', /Looping: pass 2/.test(during), (during.match(/Looping[^.]*(\.[^.]*)?/) ?? [''])[0])
   await page.waitForTimeout(19_000)
   const later = await page.textContent('.practice').catch(() => '')
-  check('loop: the first passes are scored while it keeps going', /Finished passes: \d+%, \d+%/.test(later), (later.match(/Looping.*?%(, \d+%)*/) ?? [''])[0])
+  check('loop: the first passes are scored while it keeps going', /Last passes: \d+%, \d+%/.test(later), (later.match(/Looping.*?%(, \d+%)*/) ?? [''])[0])
   await page.click('.play') // Stop
   await page.waitForSelector('.practice-results', { timeout: 10000 })
   await page.waitForTimeout(800)

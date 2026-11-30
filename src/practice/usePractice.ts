@@ -55,6 +55,8 @@ export interface PracticeOptions {
   /** Called with every finished take that is worth remembering. */
   /** `recording` makes the take's recording, when wanted; it takes a moment, so it is left to the caller. */
   onTake: (take: NewTake, recording: (() => NewRecording | null) | null) => void
+  /** Plays the song without a take. */
+  playSong: () => void
   /** Ends a plain Play's run-up, so the playback range is the selection again. */
   releaseLeadIn: () => void
   /** Brings the playback position into view. */
@@ -338,6 +340,8 @@ export function usePractice(
       trainer: { ...initialState.trainer, ...settings.trainer },
     }
   })
+  /** What Play starts, as shown; storage may hold another tab's choice, or refuse this one. */
+  const wayRef = useRef<PracticeWay>(state.way)
   const layerRef = useRef<MarkLayer | null>(null)
   /** The speed trainer's progress; `timer` is set during the pause between rounds. */
   const trainerRef = useRef<{
@@ -963,15 +967,20 @@ export function usePractice(
       const timeAt = buildTimeMap(lookup)
       if (expected.filter(isScored).length === 0) {
         endTrainer(null)
-        patch({
-          error: selected
-            ? 'There are no single notes to score for this track in the selected section.'
-            : 'There are no single notes to score for this track from the playback position on.',
-        })
+        const where = selected ? 'in the selected section' : 'from the playback position on'
+        const nothing = `There are no notes to score for this track ${where}`
+        if (kind === 'measure') {
+          patch({ error: `${nothing}.`, notice: null })
+          return
+        }
+        // Play was pressed, so it plays.
+        patch({ error: null, notice: `${nothing}, so the song just plays.`, result: null, phase: 'idle', waitSummary: null })
+        clearMarks()
+        optionsRef.current.playSong()
         return
       }
       const settings = loadPracticeSettings()
-      if (kind === 'practice' && !nextRound && settings.way === 'trainer') {
+      if (kind === 'practice' && !nextRound && wayRef.current === 'trainer') {
         trainerRef.current = { running: true, round: 1, timer: null, range }
         setState((s) => ({ ...s, trainer: { ...s.trainer, running: true, round: 1, status: null } }))
       }
@@ -1373,11 +1382,15 @@ export function usePractice(
       endWait(true)
       const taking = takeRef.current !== null
       if (taking) stop()
-      patch({ micReady: false, level: 0, error: 'The audio input was disconnected.' })
+      patch({ micReady: false, micOpening: false, level: 0, error: 'The audio input was disconnected.' })
       // A take being finished still reads the input's clock for a moment.
+      if (!taking) {
+        closeMic()
+        return
+      }
       window.setTimeout(() => {
         if (micRef.current === mic) closeMic()
-      }, taking ? 1500 : 0)
+      }, 1500)
     }
   })
 
@@ -1471,10 +1484,14 @@ export function usePractice(
         if (takeRef.current) return
         void openMic(id)
       },
-      setWay: (way: PracticeWay) => {
-        updateSettings((s) => {
-          s.way = way
-        })
+      /** `keep` remembers the choice for the next visit. */
+      setWay: (way: PracticeWay, keep = true) => {
+        wayRef.current = way
+        if (keep) {
+          updateSettings((s) => {
+            s.way = way
+          })
+        }
         endTrainer(null)
         patch({ way })
       },
@@ -1504,7 +1521,7 @@ export function usePractice(
         setState((s) => ({ ...s, trainer: { ...s.trainer, ...settings.trainer } }))
       },
       /** Starts what `way` says. */
-      start: () => void (loadPracticeSettings().way === 'wait' ? startWait() : start('practice')),
+      start: () => void (wayRef.current === 'wait' ? startWait() : start('practice')),
       /** Moves wait mode past a note the microphone will not catch. */
       skipWaitNote: () => {
         const run = waitRef.current

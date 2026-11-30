@@ -1195,6 +1195,12 @@ export function usePlayer() {
       /** Bars of the current selection, if any. */
       selection: () => selectedBars.current,
       dismissError: () => setState((s) => ({ ...s, error: null })),
+      /** Wakes the sound, if the browser put it to sleep; only works from a tap or key press. */
+      wake: () =>
+        withApi((api) => {
+          prepareWorkletScope(api)
+          wakeAudio(api)
+        }),
       playPause: () =>
         withApi((api) => {
           if (recounting.current) {

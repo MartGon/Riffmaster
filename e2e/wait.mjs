@@ -77,7 +77,7 @@ check('the song is not playing', !(await page.evaluate(() => window.__riffmaster
 await page.waitForTimeout(Math.max(0, (LEAD - 0.5) * 1000 - (Date.now() - opened)))
 check('with nothing played yet, it has not moved', Math.abs((await tick()) - beats[0].tick) < 5)
 await page.waitForFunction((t) => window.__riffmaster.api().tickPosition >= t - 5, beats[2].tick, { timeout: 8000 })
-await page.waitForFunction(() => /Heard/.test(document.querySelector('.wait-status')?.textContent ?? ''), null, { timeout: 5000 })
+await page.waitForFunction(() => /heard/.test(document.querySelector('.wait-status')?.textContent ?? ''), null, { timeout: 5000 })
 check('a wrong note is named, and it stays', Math.abs((await tick()) - beats[2].tick) < 5, (await page.textContent('.wait-status')).trim())
 await page.waitForFunction((t) => window.__riffmaster.api().tickPosition >= t - 5, beats.at(-1).tick, { timeout: (lastPlayed - LEAD + 4) * 1000 })
 await page.waitForTimeout(2500)

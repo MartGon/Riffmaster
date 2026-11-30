@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SongProgress } from '../practice/progress'
 import { takeTime as when } from '../lib/format'
 import type { ListenMix, ListenState } from '../practice/useListenBack'
@@ -60,6 +60,7 @@ function Results({
           {summary.missed} missed
         </li>
       </ul>
+      {summary.hit === 0 && <p className="practice-detail">Nothing you played was heard. Check the input in Settings.</p>}
       {habit && <p className="practice-detail practice-habit">In your recent takes: {habit}</p>}
       <details className="practice-more">
         <summary>Details</summary>
@@ -95,9 +96,9 @@ function Results({
             Take report
           </button>
         )}
-        <button type="button" className="toggle" onClick={onClear}>
+        <button type="button" className="toggle" aria-label="Clear results" title="Clear results" onClick={onClear}>
           <Icon name="close" />
-          Clear results
+          <span className="practice-label">Clear results</span>
         </button>
       </div>
     </div>
@@ -111,11 +112,27 @@ const WAYS: { way: PracticeWay; label: string; short: string; icon: IconName; ab
   { way: 'wait', label: 'Wait mode', short: 'Wait', icon: 'wait', about: 'The tab holds at each note until you play it, with no tempo to keep up with' },
 ]
 
+/** Said only when it takes a while, as it does when the browser asks for permission. */
+function MicWait() {
+  const [long, setLong] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLong(true), 1000)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return (
+    <span className="practice-message" role="status">
+      {long && 'Waiting for the microphone…'}
+    </span>
+  )
+}
+
 interface Props {
   state: PracticeState
   actions: PracticeActions
   /** Playback speed factor, to tell whether the trainer has anywhere to go. */
   speed: number
+  /** The shown track is drums, which practice cannot listen for. */
+  drums: boolean
   /** Practice takes of the shown track, oldest first. */
   takes: TakeRecord[]
   progress: SongProgress | null
@@ -131,7 +148,7 @@ interface Props {
   onDrill: () => void
 }
 
-export function PracticePanel({ state, actions, speed, takes, progress, recorded, listening, onListen, onStopListening, onMix, onLoopBar, onClearHistory, onDrill }: Props) {
+export function PracticePanel({ state, actions, speed, drums, takes, progress, recorded, listening, onListen, onStopListening, onMix, onLoopBar, onClearHistory, onDrill }: Props) {
   const heard = takes.find((take) => take.id === listening.takeId)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -142,11 +159,21 @@ export function PracticePanel({ state, actions, speed, takes, progress, recorded
   const { trainer } = state
   const practising = (recording && state.kind === 'practice') || trainer.running
   const busy = recording || trainer.running
+  // Notes have come due and not one was heard: most likely the wrong input.
+  const deaf = state.phase === 'recording' && state.kind === 'practice' && state.live !== null && state.live.total >= 8 && state.live.hit === 0
+  // A focused button can go away as a take begins or ends; the keyboard then stays in the panel.
+  const panel = useRef<HTMLElement>(null)
+  const focused = useRef<Element | null>(null)
+  useLayoutEffect(() => {
+    if (!focused.current || focused.current.isConnected) return
+    focused.current = null
+    if (document.activeElement === document.body) panel.current?.focus({ preventScroll: true })
+  })
   // Settings make way for the take, and for its result.
   if (practising && settingsOpen) setSettingsOpen(false)
 
   return (
-    <section className="practice" aria-label="Practice">
+    <section className="practice" aria-label="Practice" ref={panel} tabIndex={-1} onFocus={(event) => (focused.current = event.target)} onBlur={() => (focused.current = null)}>
       {state.error && (
         <p className="practice-message error-text" role="alert">
           {state.error}
@@ -179,6 +206,7 @@ export function PracticePanel({ state, actions, speed, takes, progress, recorded
                 : // Between two rounds of the trainer: how the last one went.
                   state.result && `${state.result.summary.hit} of ${state.result.summary.scored} notes`}
             </span>
+            {deaf && <span className="practice-message">Nothing heard yet. Is the right input chosen in Settings?</span>}
             {trainer.status && (
               <span className="practice-message trainer-status" role="status">
                 {trainer.status}
@@ -187,15 +215,20 @@ export function PracticePanel({ state, actions, speed, takes, progress, recorded
             {state.pass > 0 && (
               <span className="practice-message" role="status">
                 Looping: pass {state.pass}
-                {state.passes.length > 0 && <>. Finished passes: {state.passes.map(percent).join(', ')}</>}
+                {state.passes.length > 0 && <>. Last passes: {state.passes.slice(-4).map(percent).join(', ')}</>}
               </span>
             )}
             {following && state.wait && (
               <>
                 <span className="practice-message wait-status" role="status">
-                  Bar {state.wait.bar + 1}: play the note at the cursor.
-                  {state.wait.wrong === 'chord' && <strong> Not the whole chord yet, try again.</strong>}
-                  {typeof state.wait.wrong === 'number' && <strong> Heard {noteName(state.wait.wrong)}, try again.</strong>}
+                  Bar {state.wait.bar + 1}:{' '}
+                  {state.wait.wrong === null ? (
+                    'play the note at the cursor.'
+                  ) : state.wait.wrong === 'chord' ? (
+                    <strong>not the whole chord yet, try again.</strong>
+                  ) : (
+                    <strong>heard {noteName(state.wait.wrong)}, try again.</strong>
+                  )}
                   {state.wait.passes > 0 && <> {state.wait.passes} times through.</>}
                 </span>
                 <span className="practice-spacer" />
@@ -225,11 +258,7 @@ export function PracticePanel({ state, actions, speed, takes, progress, recorded
                 </button>
               ))}
             </div>
-            {state.micOpening && (
-              <span className="practice-message" role="status">
-                Waiting for the microphone…
-              </span>
-            )}
+            {state.micOpening && <MicWait />}
             <span className="practice-spacer" />
             <button
               type="button"
@@ -315,7 +344,7 @@ export function PracticePanel({ state, actions, speed, takes, progress, recorded
             <button
               type="button"
               className="toggle"
-              disabled={!state.micReady || practising}
+              disabled={!state.micReady || state.micOpening}
               title="Hold a headphone against the microphone and let the app time its own sound"
               onClick={measuring ? actions.stop : actions.measure}
             >
@@ -382,7 +411,10 @@ export function PracticePanel({ state, actions, speed, takes, progress, recorded
         </div>
       )}
 
-      {state.way === 'trainer' && !busy && !trainer.status && (
+      {drums && !busy && (
+        <p className="practice-message">Practice listens for pitched notes, so on this track Play just plays the song.</p>
+      )}
+      {state.way === 'trainer' && !drums && !busy && !trainer.status && (
         <p className="practice-message">
           {speed >= 1
             ? 'The trainer raises the tempo up to the written one. Lower the tempo first, and select the bars to repeat.'
@@ -428,16 +460,16 @@ export function PracticePanel({ state, actions, speed, takes, progress, recorded
               {state.waitSummary.troubleBars.map((bar) => bar + 1).join(', ')}.
             </p>
           )}
-          <button type="button" className="toggle" onClick={actions.dismissResult}>
+          <button type="button" className="toggle" aria-label="Clear results" title="Clear results" onClick={actions.dismissResult}>
             <Icon name="close" />
-            Clear results
+            <span className="practice-label">Clear results</span>
           </button>
         </div>
       )}
       {measuring && (
         <p className="practice-message" role="status">
           Measuring: hold one headphone right against the microphone. The track plays on its own for
-          a few bars; press Stop measuring when it has.
+          a few bars; press Stop when it has.
         </p>
       )}
       {!practising && state.phase === 'results' && state.result && (

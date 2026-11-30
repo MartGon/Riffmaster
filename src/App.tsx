@@ -1,5 +1,5 @@
 import * as alphaTab from '@coderline/alphatab'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { DrillDialog } from './components/DrillDialog'
 import { EditorPanel } from './components/EditorPanel'
 import { ExerciseDialog } from './components/ExerciseDialog'
@@ -185,6 +185,7 @@ export default function App() {
   const practice = usePractice(api, state, marksRef, {
     setSpeed: actions.setSpeed,
     onTake,
+    playSong: actions.playPause,
     releaseLeadIn: () => {
       stopListeningNow.current()
       actions.releaseLeadIn()
@@ -586,36 +587,51 @@ export default function App() {
   // a microphone there is no take, but the song still plays.
   const measuring = practiceBusy && !practising
   const { micReady, micOpening, way } = practice.state
-  const playPractises = practice.state.open && (micReady || micOpening)
-  const playButton: PlayButton = practising
-    ? { icon: 'stop', label: practice.state.trainer.running ? 'Stop trainer' : 'Stop practice', disabled: false, practice: false }
+  // Drums have no pitch to listen for.
+  const playPractises = practice.state.open && (micReady || micOpening) && !activeTrack?.percussion
+  const playButton: PlayButton = practiceBusy
+    ? {
+        icon: 'stop',
+        label: measuring ? 'Stop measuring' : practice.state.trainer.running ? 'Stop trainer' : 'Stop practice',
+        disabled: false,
+        practice: false,
+      }
     : state.isPlaying
-      ? { icon: 'pause', label: 'Pause', disabled: !ready || !state.canPlay || measuring, practice: false }
+      ? { icon: 'pause', label: 'Pause', disabled: !ready || !state.canPlay, practice: false }
       : {
           icon: 'play',
           label: playPractises ? PLAY_LABELS[way] : 'Play',
-          disabled: !ready || !state.canPlay || measuring || (playPractises && micOpening),
+          disabled: !ready || !state.canPlay || (playPractises && micOpening),
           practice: playPractises,
         }
   const pressPlay = () => {
-    if (practising) practice.actions.stop()
+    if (practiceBusy) practice.actions.stop()
     else if (playButton.disabled) return
-    else if (playPractises && !state.isPlaying) practice.actions.start()
-    else actions.playPause()
+    else if (playPractises && !state.isPlaying) {
+      actions.wake()
+      practice.actions.start()
+    } else actions.playPause()
   }
 
   // Space toggles playback from anywhere outside a text field. A button
   // reached with the keyboard keeps Space for itself, as usual; one that
   // only has focus because it was clicked does not, and there the key-up is
-  // swallowed so the button is not "clicked" again by the same press.
+  // swallowed so the button is not "clicked" again by the same press. A
+  // browser may call a clicked button :focus-visible once a key goes down,
+  // so what was last pressed is remembered until Tab moves on.
   // It does what the Play button does.
   const spacePlays = useRef(pressPlay)
-  useEffect(() => {
+  useLayoutEffect(() => {
     spacePlays.current = pressPlay
   })
   useEffect(() => {
     if (!ready) return
+    let pressed: Element | null = null
+    const onPress = (event: PointerEvent) => {
+      pressed = event.target instanceof Element ? event.target.closest('button, a') : null
+    }
     const onKey = (event: KeyboardEvent) => {
+      if (event.code === 'Tab') pressed = null
       if (event.code !== 'Space' || isTextEntry(event.target)) return
       const target = event.target
       // In the editor a key is pressed all the time, which makes a clicked
@@ -624,7 +640,8 @@ export default function App() {
       if (
         !editing &&
         target instanceof HTMLElement &&
-        target.matches('button:focus-visible, a:focus-visible')
+        target !== pressed &&
+        target.matches('button:focus-visible, a:focus-visible, summary')
       ) {
         return
       }
@@ -634,9 +651,11 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKey)
+    window.addEventListener('pointerdown', onPress, true)
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
+      window.removeEventListener('pointerdown', onPress, true)
     }
   }, [editing, ready])
 
@@ -813,7 +832,7 @@ export default function App() {
         if (!(await openNow(song, false, step))) return
       }
       // A step is ticked off by takes, which wait mode does not make.
-      if (practice.state.way === 'wait') practice.actions.setWay('score')
+      if (practice.state.way === 'wait') practice.actions.setWay('score', false)
       practice.actions.openPanel()
       // The panel takes height from the tab, which can push the bars out of view.
       if (inPlace) window.requestAnimationFrame(() => actions.revealPosition())
@@ -1248,6 +1267,7 @@ export default function App() {
           state={practice.state}
           actions={practice.actions}
           speed={state.speed}
+          drums={activeTrack?.percussion ?? false}
           takes={trackTakes}
           progress={trackProgress}
           recorded={recorded}

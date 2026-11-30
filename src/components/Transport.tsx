@@ -104,7 +104,7 @@ export function Transport({
           </button>
           <button
             type="button"
-            className="icon-button"
+            className={play.icon === 'stop' ? 'icon-button unseen' : 'icon-button'}
             disabled={!playable}
             aria-label="Stop"
             title="Stop"
