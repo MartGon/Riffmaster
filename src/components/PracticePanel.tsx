@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type FocusEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SongProgress } from '../practice/progress'
 import { takeTime as when } from '../lib/format'
 import type { ListenMix, ListenState } from '../practice/useListenBack'
@@ -60,7 +60,11 @@ function Results({
           {summary.missed} missed
         </li>
       </ul>
-      {summary.hit === 0 && <p className="practice-detail">Nothing you played was heard. Check the input in Settings.</p>}
+      {summary.hit === 0 && (
+        <p className="practice-detail">
+          {summary.extraNotes === 0 ? 'Nothing was heard: check the input in Settings.' : 'Notes were heard, but none matched: check the tuning and the track.'}
+        </p>
+      )}
       {habit && <p className="practice-detail practice-habit">In your recent takes: {habit}</p>}
       <details className="practice-more">
         <summary>Details</summary>
@@ -159,11 +163,15 @@ export function PracticePanel({ state, actions, speed, drums, takes, progress, r
   const { trainer } = state
   const practising = (recording && state.kind === 'practice') || trainer.running
   const busy = recording || trainer.running
-  // Notes have come due and not one was heard: most likely the wrong input.
-  const deaf = state.phase === 'recording' && state.kind === 'practice' && state.live !== null && state.live.total >= 8 && state.live.hit === 0
+  // Notes have come due and nothing at all was heard: most likely the wrong input.
+  const deaf = state.phase === 'recording' && state.kind === 'practice' && state.live !== null && state.live.total >= 8 && state.live.heard === 0
   // A focused button can go away as a take begins or ends; the keyboard then stays in the panel.
   const panel = useRef<HTMLElement>(null)
   const focused = useRef<Element | null>(null)
+  const onFocus = (event: FocusEvent) => {
+    // A dialog opened from here gives the keyboard back by itself.
+    focused.current = event.target.closest('dialog') ? null : event.target
+  }
   useLayoutEffect(() => {
     if (!focused.current || focused.current.isConnected) return
     focused.current = null
@@ -173,7 +181,7 @@ export function PracticePanel({ state, actions, speed, drums, takes, progress, r
   if (practising && settingsOpen) setSettingsOpen(false)
 
   return (
-    <section className="practice" aria-label="Practice" ref={panel} tabIndex={-1} onFocus={(event) => (focused.current = event.target)} onBlur={() => (focused.current = null)}>
+    <section className="practice" aria-label="Practice" ref={panel} tabIndex={-1} onFocus={onFocus} onBlur={() => (focused.current = null)}>
       {state.error && (
         <p className="practice-message error-text" role="alert">
           {state.error}
@@ -206,7 +214,7 @@ export function PracticePanel({ state, actions, speed, drums, takes, progress, r
                 : // Between two rounds of the trainer: how the last one went.
                   state.result && `${state.result.summary.hit} of ${state.result.summary.scored} notes`}
             </span>
-            {deaf && <span className="practice-message">Nothing heard yet. Is the right input chosen in Settings?</span>}
+            {deaf && <span className="practice-message">Nothing heard: check the input.</span>}
             {trainer.status && (
               <span className="practice-message trainer-status" role="status">
                 {trainer.status}

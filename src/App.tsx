@@ -624,14 +624,24 @@ export default function App() {
   useLayoutEffect(() => {
     spacePlays.current = pressPlay
   })
+  const pressed = useRef<Element | null>(null)
+  useEffect(() => {
+    const onPress = (event: PointerEvent) => {
+      pressed.current = event.target instanceof Element ? event.target.closest('button, a') : null
+    }
+    const onTab = (event: KeyboardEvent) => {
+      if (event.code === 'Tab') pressed.current = null
+    }
+    window.addEventListener('pointerdown', onPress, true)
+    window.addEventListener('keydown', onTab, true)
+    return () => {
+      window.removeEventListener('pointerdown', onPress, true)
+      window.removeEventListener('keydown', onTab, true)
+    }
+  }, [])
   useEffect(() => {
     if (!ready) return
-    let pressed: Element | null = null
-    const onPress = (event: PointerEvent) => {
-      pressed = event.target instanceof Element ? event.target.closest('button, a') : null
-    }
     const onKey = (event: KeyboardEvent) => {
-      if (event.code === 'Tab') pressed = null
       if (event.code !== 'Space' || isTextEntry(event.target)) return
       const target = event.target
       // In the editor a key is pressed all the time, which makes a clicked
@@ -640,7 +650,7 @@ export default function App() {
       if (
         !editing &&
         target instanceof HTMLElement &&
-        target !== pressed &&
+        target !== pressed.current &&
         target.matches('button:focus-visible, a:focus-visible, summary')
       ) {
         return
@@ -651,11 +661,9 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKey)
-    window.addEventListener('pointerdown', onPress, true)
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
-      window.removeEventListener('pointerdown', onPress, true)
     }
   }, [editing, ready])
 

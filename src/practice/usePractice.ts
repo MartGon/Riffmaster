@@ -94,7 +94,8 @@ export interface PracticeState {
   mode: CalibrationMode
   /** Measured delay for the current input, if it has been measured. */
   measuredMs: number | null
-  live: { hit: number; total: number } | null
+  /** `heard` counts everything heard in the take, right or wrong. */
+  live: { hit: number; total: number; heard: number } | null
   result: PracticeResult | null
   /** Whether notes in the tab are currently coloured with results. */
   marked: boolean
@@ -926,6 +927,14 @@ export function usePractice(
     take.tailTimer = window.setTimeout(() => complete(take), tailWaitMs(delaySoFar))
   }, [complete, score])
 
+  /** With nothing to practise here the song is played, since Play was pressed. */
+  const playInstead = useCallback((notice: string) => {
+    clearMarks()
+    layerRef.current?.clear()
+    patch({ error: null, notice, result: null, phase: 'idle', passes: [], canSave: false, waitSummary: null })
+    optionsRef.current.playSong()
+  }, [clearMarks, patch])
+
   const start = useCallback(
     async (kind: TakeKind, nextRound = false) => {
       const api = apiRef.current
@@ -973,10 +982,7 @@ export function usePractice(
           patch({ error: `${nothing}.`, notice: null })
           return
         }
-        // Play was pressed, so it plays.
-        patch({ error: null, notice: `${nothing}, so the song just plays.`, result: null, phase: 'idle', waitSummary: null })
-        clearMarks()
-        optionsRef.current.playSong()
+        playInstead(`${nothing}, so the song just plays.`)
         return
       }
       const settings = loadPracticeSettings()
@@ -1126,7 +1132,7 @@ export function usePractice(
         if (!live) return
         const hit = live.results.filter((r) => r.offsetMs !== null).length
         const total = live.results.filter((r) => r.grade !== 'unscored').length
-        patch({ live: { hit, total } })
+        patch({ live: { hit, total, heard: played.length } })
         // Marks wait until the delay is known; before that the grades are guesses.
         if (kind !== 'practice' || live.latencySource === 'none') return
         if (!loadPracticeSettings().liveMarks) return
@@ -1188,7 +1194,7 @@ export function usePractice(
       api.playerFinished.on(onFinished)
       api.play()
     },
-    [clearMarks, completePass, endTrainer, finish, openMic, patch, score],
+    [clearMarks, completePass, endTrainer, finish, openMic, patch, playInstead, score],
   )
   useEffect(() => {
     startRef.current = start
@@ -1245,7 +1251,7 @@ export function usePractice(
       if (now.bar !== before?.bar) optionsRef.current.reveal()
     }
     patch({
-      live: { hit: follower.index, total: follower.targets.length },
+      live: { hit: follower.index, total: follower.targets.length, heard: 0 },
       wait: {
         index: follower.index,
         total: follower.targets.length,
@@ -1298,7 +1304,7 @@ export function usePractice(
       .filter(isScored)
       .map((note) => waitNote(note, current.pitch))
     if (targets.length === 0) {
-      patch({ error: 'There are no notes to play on this track from here.' })
+      playInstead('There are no notes to wait for on this track from here, so the song just plays.')
       return
     }
     const request = ++waitRequest.current
@@ -1332,10 +1338,10 @@ export function usePractice(
     waitRef.current = run
     patch({
       phase: 'following',
-      live: { hit: 0, total: targets.length },
+      live: { hit: 0, total: targets.length, heard: 0 },
       wait: { index: 0, total: targets.length, bar: targets[0].bar, wrong: null, passes: 0 },
     })
-  }, [clearMarks, endTrainer, openMic, patch])
+  }, [clearMarks, endTrainer, openMic, patch, playInstead])
 
   const stop = useCallback(() => {
     if (waitRef.current || waitStarting.current) {
@@ -1382,6 +1388,8 @@ export function usePractice(
       endWait(true)
       const taking = takeRef.current !== null
       if (taking) stop()
+      // Nor does the speed trainer go on to its next round.
+      else endTrainer(null)
       patch({ micReady: false, micOpening: false, level: 0, error: 'The audio input was disconnected.' })
       // A take being finished still reads the input's clock for a moment.
       if (!taking) {

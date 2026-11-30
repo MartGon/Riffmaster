@@ -307,6 +307,8 @@ async function practice() {
       await page.click('dialog.take-report button:has-text("Close")')
       const closed = await page.waitForSelector('dialog.take-report', { state: 'detached', timeout: 3000 }).then(() => true, () => false)
       check('report: the dialog closes', closed)
+      await page.waitForTimeout(100)
+      check('report: closed, the keyboard is back on its button', await page.evaluate(() => document.activeElement?.textContent === 'Take report'))
     }
     await page.click('.topbar .button')
     await page.waitForSelector('.library-head')
