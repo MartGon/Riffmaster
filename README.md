@@ -18,6 +18,9 @@ offline once a song has been opened.
   marks for on time, early, late and missed. A chord counts when each of its notes is
   heard at an octave the tab writes it in, so a different chord is caught. Takes are kept as a history per song, with the
   bars that go wrong most.
+- **One Play button:** with Practice on, Play (and Space, and a foot pedal) starts and stops what
+  is chosen above it: playing along, the speed trainer or wait mode. The settings are behind a
+  button.
 - **Speed trainer:** repeats a selection, raising the tempo each time you pass it.
 - **Tuner** for the strings of the track on screen, including basses and alternate tunings.
 - **Fretboard view** that follows playback.

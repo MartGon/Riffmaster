@@ -9,6 +9,7 @@ import { GuitarSetupPicker } from './components/GuitarSetupPicker'
 import { SongListsDialog } from './components/SongListsDialog'
 import { addToList, allLists, cleanListName, deleteList, type ListChanges, moveInList, removeFromList, renameList, songsInList } from './library/lists'
 import { practiceStreak, progressBySong, songProgress, weekMinutes } from './practice/progress'
+import type { PracticeWay } from './practice/deviceSettings'
 import { useListenBack } from './practice/useListenBack'
 import { ChoiceDialog, FormDialog } from './components/FormDialog'
 import { Fretboard } from './components/Fretboard'
@@ -23,7 +24,7 @@ import { SectionList } from './components/SectionList'
 import { SyncButton } from './components/SyncButton'
 import { ThemeToggle } from './components/ThemeToggle'
 import { TrackList } from './components/TrackList'
-import { Transport } from './components/Transport'
+import { type PlayButton, Transport } from './components/Transport'
 import { TunerPanel } from './components/TunerPanel'
 import { TuningPicker } from './components/TuningPicker'
 import { isAppleTouch, preferPlayback } from './lib/audioSession'
@@ -99,6 +100,12 @@ function useMediaQuery(query: string): boolean {
 }
 
 const SETUP_BLOCKS_EDIT = 'The tab is shown for your capo and strings. Set them back to as written to edit it.'
+
+const PLAY_LABELS: Record<PracticeWay, string> = {
+  score: 'Start practice',
+  trainer: 'Start speed trainer',
+  wait: 'Start wait mode',
+}
 
 export default function App() {
   const { state, actions, api, scoreRef, viewportRef, picking } = usePlayer()
@@ -574,11 +581,38 @@ export default function App() {
   }
 
   const editing = editor.state.active
+  // What Play does, for the button, Space and the foot pedal alike. With practice on it starts
+  // and stops a take. A song already playing is paused, not restarted as a take, and without
+  // a microphone there is no take, but the song still plays.
+  const measuring = practiceBusy && !practising
+  const { micReady, micOpening, way } = practice.state
+  const playPractises = practice.state.open && (micReady || micOpening)
+  const playButton: PlayButton = practising
+    ? { icon: 'stop', label: practice.state.trainer.running ? 'Stop trainer' : 'Stop practice', disabled: false, practice: false }
+    : state.isPlaying
+      ? { icon: 'pause', label: 'Pause', disabled: !ready || !state.canPlay || measuring, practice: false }
+      : {
+          icon: 'play',
+          label: playPractises ? PLAY_LABELS[way] : 'Play',
+          disabled: !ready || !state.canPlay || measuring || (playPractises && micOpening),
+          practice: playPractises,
+        }
+  const pressPlay = () => {
+    if (practising) practice.actions.stop()
+    else if (playButton.disabled) return
+    else if (playPractises && !state.isPlaying) practice.actions.start()
+    else actions.playPause()
+  }
+
   // Space toggles playback from anywhere outside a text field. A button
   // reached with the keyboard keeps Space for itself, as usual; one that
   // only has focus because it was clicked does not, and there the key-up is
   // swallowed so the button is not "clicked" again by the same press.
-  // During a practice take the take owns playback, so Space does nothing.
+  // It does what the Play button does.
+  const spacePlays = useRef(pressPlay)
+  useEffect(() => {
+    spacePlays.current = pressPlay
+  })
   useEffect(() => {
     if (!ready) return
     const onKey = (event: KeyboardEvent) => {
@@ -596,8 +630,7 @@ export default function App() {
       }
       if (target instanceof HTMLElement && target.closest('dialog')) return
       event.preventDefault()
-      if (practiceBusy) return
-      if (event.type === 'keydown' && !event.repeat) actions.playPause()
+      if (event.type === 'keydown' && !event.repeat) spacePlays.current()
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKey)
@@ -605,26 +638,16 @@ export default function App() {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
     }
-  }, [actions, editing, practiceBusy, ready])
+  }, [editing, ready])
 
   // A foot pedal is a keyboard with a few keys. It works wherever the hands
   // would be busy, and stays out of the way of typing, sliders and dialogs.
   const pedal = useRef<(action: 'play' | 'restart' | 'next') => void>(() => {})
   useEffect(() => {
     pedal.current = (action) => {
-      const { phase, trainer, wait } = practice.state
       if (action === 'play') {
-        if (wait) practice.actions.skipWaitNote()
-        else if (phase === 'starting') return
-        else if (practice.state.open) {
-          if (practice.state.kind === 'measure' && phase === 'recording') return
-          if (phase === 'recording' || trainer.running) practice.actions.stop()
-          // A song already playing is stopped, not restarted as a take.
-          else if (state.isPlaying) actions.playPause()
-          else if (practice.state.micReady) practice.actions.start()
-          // Without a microphone there is no take, but the song still plays.
-          else if (state.canPlay) actions.playPause()
-        } else if (state.canPlay) actions.playPause()
+        if (practice.state.wait) practice.actions.skipWaitNote()
+        else if (practice.state.phase !== 'starting') pressPlay()
         return
       }
       // A take or wait mode owns the position until it ends.
@@ -789,6 +812,8 @@ export default function App() {
         if (practice.state.open) practice.actions.closePanel()
         if (!(await openNow(song, false, step))) return
       }
+      // A step is ticked off by takes, which wait mode does not make.
+      if (practice.state.way === 'wait') practice.actions.setWay('score')
       practice.actions.openPanel()
       // The panel takes height from the tab, which can push the bars out of view.
       if (inPlace) window.requestAnimationFrame(() => actions.revealPosition())
@@ -1249,6 +1274,8 @@ export default function App() {
         <Transport
           state={state}
           actions={actions}
+          play={playButton}
+          onPlay={pressPlay}
           practiceOpen={practice.state.open}
           practiceBusy={practiceBusy}
           onTogglePractice={togglePractice}

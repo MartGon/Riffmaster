@@ -9,6 +9,7 @@ import {
   type CalibrationMode,
   loadPracticeSettings,
   type PracticeSettings,
+  type PracticeWay,
   savePracticeSettings,
 } from './deviceSettings'
 import { buildTimeMap, collectExpected, type TabNote } from './expectedNotes'
@@ -71,8 +72,10 @@ export interface TrainerState extends TrainerSettings {
 }
 
 export interface PracticeState {
-  /** Whether the practice panel is showing. */
+  /** Whether practice is on: its panel is showing and Play starts a take. */
   open: boolean
+  /** What Play starts. */
+  way: PracticeWay
   /** `following`: wait mode, in which the tab holds at each note until it is played. */
   phase: 'idle' | 'starting' | 'recording' | 'following' | 'results'
   kind: TakeKind
@@ -80,6 +83,8 @@ export interface PracticeState {
   /** Outcome of the last delay measurement, in words. */
   notice: string | null
   micReady: boolean
+  /** Waiting for the microphone, or for permission to use it. */
+  micOpening: boolean
   inputs: InputDevice[]
   inputId: string | null
   /** Input level from 0 to 1, for the meter. */
@@ -125,11 +130,13 @@ export interface WaitProgress {
 
 const initialState: PracticeState = {
   open: false,
+  way: 'score',
   phase: 'idle',
   kind: 'practice',
   error: null,
   notice: null,
   micReady: false,
+  micOpening: false,
   inputs: [],
   inputId: null,
   level: 0,
@@ -139,7 +146,7 @@ const initialState: PracticeState = {
   result: null,
   marked: false,
   liveMarks: true,
-  trainer: { enabled: false, threshold: 0.9, step: 0.05, running: false, round: 0, status: null },
+  trainer: { threshold: 0.9, step: 0.05, running: false, round: 0, status: null },
   leeway: 'normal',
   passes: [],
   pass: 0,
@@ -324,6 +331,7 @@ export function usePractice(
     const settings = loadPracticeSettings()
     return {
       ...initialState,
+      way: settings.way,
       mode: settings.mode,
       liveMarks: settings.liveMarks,
       leeway: settings.leeway,
@@ -431,6 +439,7 @@ export function usePractice(
     async (deviceId: string | null): Promise<MicInput | null> => {
       closeMic()
       const request = micRequest.current
+      patch({ micOpening: true })
       try {
         let mic: MicInput
         try {
@@ -478,11 +487,13 @@ export function usePractice(
           }
         }
         const inputs = await listInputs()
+        if (request !== micRequest.current) return null
         const settings = updateSettings((s) => {
           s.inputId = mic.deviceId || null
         })
         patch({
           micReady: true,
+          micOpening: false,
           error: null,
           inputs,
           inputId: mic.deviceId || null,
@@ -490,7 +501,9 @@ export function usePractice(
         })
         return mic
       } catch (error) {
-        patch({ micReady: false, error: describeMicError(error) })
+        // Superseded: what took its place reports for itself.
+        if (request !== micRequest.current) return null
+        patch({ micReady: false, micOpening: false, error: describeMicError(error) })
         return null
       }
     },
@@ -958,7 +971,7 @@ export function usePractice(
         return
       }
       const settings = loadPracticeSettings()
-      if (kind === 'practice' && !nextRound && settings.trainer.enabled) {
+      if (kind === 'practice' && !nextRound && settings.way === 'trainer') {
         trainerRef.current = { running: true, round: 1, timer: null, range }
         setState((s) => ({ ...s, trainer: { ...s.trainer, running: true, round: 1, status: null } }))
       }
@@ -1360,7 +1373,7 @@ export function usePractice(
       endWait(true)
       const taking = takeRef.current !== null
       if (taking) stop()
-      patch({ micReady: false, level: 0, error: 'The audio input was disconnected. Close Practice and open it again to reconnect.' })
+      patch({ micReady: false, level: 0, error: 'The audio input was disconnected.' })
       // A take being finished still reads the input's clock for a moment.
       window.setTimeout(() => {
         if (micRef.current === mic) closeMic()
@@ -1437,6 +1450,7 @@ export function usePractice(
         patch({
           open: false,
           micReady: false,
+          micOpening: false,
           level: 0,
           phase: 'idle',
           result: null,
@@ -1447,9 +1461,22 @@ export function usePractice(
           waitSummary: null,
         })
       },
+      /** Tries again after the microphone was refused, missing or disconnected. */
+      retryMic: () => {
+        if (takeRef.current) return
+        patch({ error: null })
+        void openMic(loadPracticeSettings().inputId)
+      },
       selectInput: (id: string) => {
         if (takeRef.current) return
         void openMic(id)
+      },
+      setWay: (way: PracticeWay) => {
+        updateSettings((s) => {
+          s.way = way
+        })
+        endTrainer(null)
+        patch({ way })
       },
       setMode: (mode: CalibrationMode) => {
         updateSettings((s) => {
@@ -1476,8 +1503,8 @@ export function usePractice(
         })
         setState((s) => ({ ...s, trainer: { ...s.trainer, ...settings.trainer } }))
       },
-      start: () => void start('practice'),
-      startWait: () => void startWait(),
+      /** Starts what `way` says. */
+      start: () => void (loadPracticeSettings().way === 'wait' ? startWait() : start('practice')),
       /** Moves wait mode past a note the microphone will not catch. */
       skipWaitNote: () => {
         const run = waitRef.current
@@ -1511,7 +1538,7 @@ export function usePractice(
         return take && report ? describeTake(report, inputLevel(take.audio)) : null
       },
     }),
-    [abortTake, clearMarks, closeMic, endWait, openMic, patch, showWaitStep, start, startWait, stop, updateSettings],
+    [abortTake, clearMarks, closeMic, endTrainer, endWait, openMic, patch, showWaitStep, start, startWait, stop, updateSettings],
   )
 
   return { state, actions }

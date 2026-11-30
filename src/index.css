@@ -917,8 +917,68 @@ button:disabled {
   border-top: 1px solid var(--border);
 }
 
+/* One height, so the tab above does not jump when a take begins or ends. */
 .practice-main {
   align-items: center;
+  min-height: 38px;
+}
+
+.practice > * {
+  flex-shrink: 0;
+}
+
+.practice-short {
+  display: none;
+}
+
+/* What Play starts: one of three, as one joined control. */
+.practice-ways {
+  display: flex;
+}
+
+.practice-ways .toggle {
+  margin-left: -1px;
+  border-radius: 0;
+}
+
+.practice-ways .toggle:first-child {
+  margin-left: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.practice-ways .toggle:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.practice-ways .toggle[aria-pressed='true'] {
+  z-index: 1;
+}
+
+.practice-after {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Closed, it shares a line with the buttons. */
+.practice-more[open] {
+  flex-basis: 100%;
+}
+
+.practice-more summary {
+  width: max-content;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.practice-more[open] summary {
+  margin-bottom: 6px;
+}
+
+.practice-more .toggle {
+  margin-top: 8px;
 }
 
 /* The settings, in labelled groups side by side where there is room. */
@@ -1002,9 +1062,9 @@ select {
 }
 
 .practice-live {
-  align-self: center;
+  font-size: 1.1rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
 }
 
 .practice-message {
@@ -1462,6 +1522,7 @@ select {
 }
 
 .play {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1472,6 +1533,19 @@ select {
   background: var(--accent);
   color: var(--on-accent);
   box-shadow: var(--shadow-1);
+}
+
+/* Play starts a practice take. */
+.play-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
 }
 
 .play:hover:not(:disabled) {
@@ -1567,7 +1641,8 @@ input[type='range'] {
   font-weight: 600;
 }
 
-.toggle-main[aria-pressed='true'] {
+.toggle.toggle-main[aria-pressed='true'],
+.toggle.toggle-main[aria-pressed='true']:hover:not(:disabled) {
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -1667,7 +1742,7 @@ input[type='range'] {
     border-left: none;
   }
 
-  /* The settings stack, and Start practice is as wide as the panel allows. */
+  /* The settings stack. */
   .practice-group {
     flex-basis: 100%;
   }
@@ -1681,9 +1756,32 @@ input[type='range'] {
     width: 100%;
   }
 
-  .practice-main .button.primary {
-    flex: 1;
-    justify-content: center;
+  .practice-main {
+    gap: 6px;
+  }
+
+  .practice-label,
+  .practice-ways svg {
+    display: none;
+  }
+
+  .practice-short {
+    display: inline;
+  }
+
+  .practice-ways .toggle {
+    padding: 6px 8px;
+    font-size: 0.85rem;
+  }
+
+  .practice-main > .toggle {
+    padding: 6px 7px;
+  }
+
+  /* Room for Practice beside Play. */
+  .seek {
+    flex-basis: 150px;
+    min-width: 150px;
   }
 }
 
@@ -1691,9 +1789,26 @@ input[type='range'] {
   .transport .toggle {
     padding: 5px 3px;
   }
+
+  .tempo input {
+    width: 90px;
+  }
+
+  .tempo-readout {
+    min-width: 0;
+  }
 }
 
 @media (max-width: 340px) {
+  .practice-main {
+    gap: 4px;
+  }
+
+  .practice-ways .toggle,
+  .practice-main > .toggle {
+    padding: 6px 5px;
+  }
+
   .transport .toggle {
     padding: 5px 2px;
   }
@@ -2528,14 +2643,15 @@ kbd {
     padding: 6px 12px;
   }
 
-  .practice-main,
+  .practice-main {
+    flex-basis: 100%;
+    gap: 6px 10px;
+    min-height: 34px;
+  }
+
   .practice-groups,
   .practice-group {
     display: contents;
-  }
-
-  .practice-spacer {
-    display: none;
   }
 
   /* Messages, results and the history keep a line of their own. */

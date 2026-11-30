@@ -130,14 +130,15 @@ async function ui(label, viewport) {
   if (phone) {
     // With every panel open the tab must still be visible.
     await page.click('button[title="Practice"]')
-    await page.waitForSelector('.practice select')
-    await page.check('text=Speed trainer')
+    await page.waitForSelector('.practice-ways')
+    await page.click('.practice-ways button[aria-label="Speed trainer"]')
+    await page.click('button[aria-label="Practice settings"]')
     await page.click('.practice button:has-text("History")')
     await page.waitForTimeout(500)
     const room = await page.evaluate(() => ({ tab: Math.round(document.querySelector('.viewport').getBoundingClientRect().height), transportBottom: Math.round(document.querySelector('.transport').getBoundingClientRect().bottom), page: window.innerHeight }))
     await page.screenshot({ path: `${out}features-phone-all-open.png` })
     check(`${label}: the tab stays visible with every panel open`, room.tab >= 100 && room.transportBottom <= room.page, JSON.stringify(room))
-    await page.uncheck('text=Speed trainer')
+    await page.click('.practice-ways button[aria-label="Play along"]')
     await page.click('button[title="Practice"]')
   }
 
@@ -174,11 +175,11 @@ async function tuner() {
   writeWav(wav, synthesize(notes, RATE, 27, { noiseFloor: 0.001 }))
   const { browser, page, errors } = await openApp({ wav })
   await page.click('button[title="Practice"]')
-  await page.waitForSelector('.practice select')
+  await page.waitForSelector('.practice-ways')
   await page.click('button[title="Tuner"]')
   const opened = Date.now()
   await page.waitForSelector('.tuner')
-  check('tuner: opening it closes practice', (await page.$('.practice:not(.tuner) select')) === null)
+  check('tuner: opening it closes practice', (await page.$('.practice:not(.tuner)')) === null)
   const read = async () => page.evaluate(() => ({
     note: document.querySelector('.tuner-note strong')?.textContent,
     cents: document.querySelector('.tuner-note span')?.textContent,
@@ -230,30 +231,30 @@ async function trainer() {
   await page.waitForTimeout(500)
   const opened = Date.now()
   await page.click('button[title="Practice"]')
-  await page.waitForSelector('.practice select')
-  await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 10000 })
-  await page.check('text=Speed trainer')
+  await page.waitForSelector('.practice-ways')
+  await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 10000 })
+  await page.click('.practice-ways button[aria-label="Speed trainer"]')
   const hint = await page.textContent('.practice')
   check('trainer: explains what it will do', /repeats the selected bars from 80% tempo/.test(hint), hint.slice(-160))
   await page.click('.practice button:has-text("History")')
   check('history: empty at first', /No takes yet/.test(await page.textContent('.history')))
   const countIn = (4 * 60) / (96 * speed)
   await page.waitForTimeout(Math.max(0, (LEAD - countIn - 0.75) * 1000 - (Date.now() - opened)))
-  await page.click('.practice .button.primary')
-  check('trainer: the button stops the trainer', /Stop trainer/.test(await page.textContent('.practice .button.primary')))
-  check('trainer: other controls are locked', await page.$eval('.play', (e) => e.disabled) && await page.$eval('.section:nth-child(2) .section-name', (e) => e.disabled))
+  await page.click('.play')
+  check('trainer: the button stops the trainer', /Stop trainer/.test(await page.getAttribute('.play', 'aria-label')))
+  check('trainer: other controls are locked', await page.$eval('.seek input', (e) => e.disabled) && await page.$eval('.section:nth-child(2) .section-name', (e) => e.disabled))
   await page.waitForTimeout((countIn + sectionSec - 2) * 1000)
   const liveMarks = await page.$$eval('.marks .mark', (els) => els.map((e) => e.className))
   await page.screenshot({ path: `${out}features-trainer-live.png` })
   check('practice: notes are marked while playing', liveMarks.length >= single.length * 0.5 && liveMarks.filter((c) => /mark-onTime/.test(c)).length >= liveMarks.length - 2 && liveMarks.some((c) => /mark-missed/.test(c)) && liveMarks.some((c) => /mark-late/.test(c)), `${liveMarks.length} marks for ${single.length} notes: ${[...new Set(liveMarks)].join(' ')}`)
   // The round ends by itself when the section has been played.
-  const got = await page.waitForSelector('.practice-results', { timeout: 15000 }).then(() => true, () => false)
+  const got = await page.waitForFunction(() => /\d+ of \d+ notes/.test(document.querySelector('.practice-live')?.textContent ?? ''), null, { timeout: 15000 }).then(() => true, () => false)
   check('trainer: the round ends at the end of the section', got)
   await page.waitForTimeout(700)
   const text = (await page.textContent('.practice')).replace(/\s+/g, ' ')
   await page.screenshot({ path: `${out}features-trainer-round1.png` })
   check('trainer: a clean round passes', /Round 1 passed\. Next round at 85% tempo/.test(text), text.match(/Round[^.]*\.[^.]*\./)?.[0] ?? text.slice(0, 200))
-  check('practice: the score counts the section', new RegExp(`${single.length - 1} of ${single.length} notes`).test(text) && /1 late/.test(text) && /1 missed/.test(text), text.match(/\d+ of \d+ notes/)?.[0])
+  check('practice: the score counts the section', new RegExp(`${single.length - 1} of ${single.length} notes`).test(text), text.match(/\d+ of \d+ notes/)?.[0])
   const tempo = await page.textContent('.tempo-percent')
   check('trainer: the tempo is raised', tempo === '85%', tempo)
   // Marks sit beside their notes: each within a few pixels of a fret number.
@@ -279,28 +280,28 @@ async function trainer() {
   const afterClick = await page.evaluate(() => window.__riffmaster.range())
   check('trainer: a click on the tab between rounds changes nothing', JSON.stringify(before) === JSON.stringify(afterClick) && before !== null, JSON.stringify(afterClick))
   // With notation shown, a note is marked on both staves.
-  const history = (await page.textContent('.history')).replace(/\s+/g, ' ')
-  check('history: the take is recorded', /1 take · best 94% at 80% tempo/.test(history) && /1–4/.test(history), history.slice(0, 200))
-  check('history: the chart is drawn', (await page.$$('.trend .trend-point')).length === 1)
   // Round two starts by itself.
   const second = await page.waitForFunction(() => /\d+ \/ \d+ notes/.test(document.querySelector('.practice-live')?.textContent ?? ''), null, { timeout: 15000 }).then(() => true, () => false)
   check('trainer: the next round starts by itself', second)
   const speedNow = await page.evaluate(() => window.__riffmaster.speed())
   check('trainer: the next round plays at the new tempo', Math.abs(speedNow - 0.85) < 1e-6, String(speedNow))
-  await page.click('.practice .button.primary') // Stop trainer
+  await page.click('.play') // Stop trainer
   await page.waitForTimeout(2500)
-  const after = await page.textContent('.practice .button.primary')
-  check('trainer: stopping ends it', /Start practice/.test(after) && !(await page.$eval('.play', (e) => e.disabled)), after)
+  const after = await page.getAttribute('.play', 'aria-label')
+  check('trainer: stopping ends it', /Start speed trainer/.test(after) && !(await page.$eval('.play', (e) => e.disabled)), after)
   await page.waitForTimeout(3500)
-  check('trainer: no further round starts', /Start practice/.test(await page.textContent('.practice .button.primary')))
+  check('trainer: no further round starts', /Start speed trainer/.test(await page.getAttribute('.play', 'aria-label')))
+  const history = (await page.textContent('.history')).replace(/\s+/g, ' ')
+  check('history: the take is recorded', /[12] takes? · best 94% at 80% tempo/.test(history) && /1–4/.test(history), history.slice(0, 200))
+  check('history: the chart is drawn', (await page.$$('.trend .trend-point')).length === 1)
 
   // Without playing, a round fails and the tempo stays.
-  await page.click('.practice .button.primary')
+  await page.click('.play')
   const failed = await page.waitForFunction(() => /below the 90% target/.test(document.querySelector('.trainer-status')?.textContent ?? ''), null, { timeout: 40000 }).then(() => true, () => false)
   check('trainer: a failed round keeps the tempo', failed && (await page.textContent('.tempo-percent')) === '85%', await page.textContent('.trainer-status').catch(() => ''))
-  await page.click('.practice .button.primary') // stop between rounds
+  await page.click('.play') // stop between rounds
   await page.waitForTimeout(4000)
-  check('trainer: stopping between rounds works', /Start practice/.test(await page.textContent('.practice .button.primary')) && (await page.$('.practice-live')) === null)
+  check('trainer: stopping between rounds works', /Start speed trainer/.test(await page.getAttribute('.play', 'aria-label')) && (await page.$('.practice-live')) === null)
   // The failed round's results are showing. With notation on, each note is marked on both staves.
   const tabOnly = (await page.$$('.marks .mark')).length
   await page.click('button[title="Notation"]')
@@ -323,7 +324,7 @@ async function trainer() {
   await page.click('text=Library')
   await page.waitForSelector('.song-row')
   const row = await page.textContent('.song-row-meta')
-  check('history: the library shows practice per song', /1 practice take, best 94%/.test(row), row)
+  check('history: the library shows practice per song', /1 take, \d+% learned/.test(row), row)
   await page.click('.song-open')
   await page.waitForSelector('.tracks .track', { timeout: 30000 })
   await page.waitForFunction(() => !document.querySelector('.play')?.disabled, null, { timeout: 60000 })

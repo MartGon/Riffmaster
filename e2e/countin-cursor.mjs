@@ -23,11 +23,11 @@ await page.waitForFunction(() => !document.querySelector('.play')?.disabled, nul
 await page.click('.track:nth-child(5) .track-name')
 await page.waitForTimeout(1500)
 await page.click('button[title="Practice"]')
-await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 10000 })
+await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 10000 })
 
 const cursorX = () => page.evaluate(() => Math.round(document.querySelector('.at-cursor-beat')?.getBoundingClientRect().x ?? NaN))
 const before = await cursorX()
-await page.click('.practice .button.primary')
+await page.click('.play')
 // One bar of count-in at 96 bpm: 2.5 s.
 const during = []
 const t0 = Date.now()

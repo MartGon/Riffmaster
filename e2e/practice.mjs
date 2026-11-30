@@ -96,18 +96,18 @@ async function run(label, { trackRow, trackIndex, speedClicks = 0, mistakes = {}
   // Opening the panel opens the microphone, which starts the audio file.
   const opened = Date.now()
   await page.click('button[title="Practice"]')
-  await page.waitForSelector('.practice select')
-  const micOk = await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 10000 }).then(() => true, () => false)
+  await page.waitForSelector('.practice-ways')
+  const micOk = await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 10000 }).then(() => true, () => false)
   check(`${label}: microphone opens`, micOk, (await page.textContent('.practice').catch(() => '')).slice(0, 120))
   if (!micOk) { await browser.close(); return }
   // One bar of count-in precedes the song; start so that the song begins a little before the performance.
   const countIn = (4 * 60) / (96 * speed)
   await page.waitForTimeout(Math.max(0, (LEAD - countIn - 0.75) * 1000 - (Date.now() - opened)))
-  await page.click('.practice .button.primary')
+  await page.click('.play')
   await page.waitForTimeout((countIn + take - 1.5) * 1000)
   const live = await page.textContent('.practice-live').catch(() => null)
   await page.screenshot({ path: `${out}practice-${label}-live.png` })
-  await page.click('.practice .button.primary') // Stop
+  await page.click('.play') // Stop
   const got = await page.waitForSelector('.practice-results', { timeout: 10000 }).then(() => true, () => false)
   if (!got) {
     check(`${label}: results appear`, false, (await page.textContent('.practice').catch(() => '')).slice(0, 200))

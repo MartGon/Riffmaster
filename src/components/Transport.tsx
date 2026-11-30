@@ -26,9 +26,20 @@ function Toggle(props: {
   )
 }
 
+export interface PlayButton {
+  icon: 'play' | 'pause' | 'stop'
+  label: string
+  disabled: boolean
+  /** Play starts a practice take rather than just the song. */
+  practice: boolean
+}
+
 interface Props {
   state: PlayerState
   actions: PlayerActions
+  /** What the Play button does now. */
+  play: PlayButton
+  onPlay: () => void
   practiceOpen: boolean
   /** True while a practice take is running; the take owns playback until it ends. */
   practiceBusy: boolean
@@ -49,6 +60,8 @@ interface Props {
 export function Transport({
   state,
   actions,
+  play,
+  onPlay,
   practiceOpen,
   practiceBusy,
   onTogglePractice,
@@ -77,12 +90,17 @@ export function Transport({
           <button
             type="button"
             className="play"
-            disabled={!playable}
-            aria-label={state.isPlaying ? 'Pause' : 'Play'}
-            title={playable ? 'Play / pause (Space)' : 'Loading sounds…'}
-            onClick={actions.playPause}
+            disabled={play.disabled}
+            aria-label={play.label}
+            title={state.canPlay ? `${play.label} (Space)` : 'Loading sounds…'}
+            onClick={onPlay}
           >
-            <Icon name={state.isPlaying ? 'pause' : 'play'} size={22} />
+            <Icon name={play.icon} size={22} />
+            {play.practice && (
+              <span className="play-badge">
+                <Icon name="mic" size={12} />
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -94,6 +112,15 @@ export function Transport({
           >
             <Icon name="stop" />
           </button>
+          {/* Beside Play, because it decides what Play does. */}
+          <Toggle
+            icon="mic"
+            label="Practice"
+            main
+            pressed={practiceOpen}
+            disabled={!ready || !state.canPlay}
+            onChange={onTogglePractice}
+          />
         </div>
 
         <div className="seek">
@@ -269,14 +296,6 @@ export function Transport({
               pressed={editorOpen}
               disabled={!ready || practiceBusy}
               onChange={onToggleEditor}
-            />
-            <Toggle
-              icon="mic"
-              label="Practice"
-              main
-              pressed={practiceOpen}
-              disabled={!ready || !state.canPlay}
-              onChange={onTogglePractice}
             />
           </div>
         </div>

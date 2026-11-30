@@ -73,7 +73,7 @@ async function open(wav, { trackRow = 5, leeway = 'normal' } = {}) {
 async function startInTime(page, opened) {
   const countIn = (4 * 60) / 96
   await page.waitForTimeout(Math.max(0, (LEAD - countIn - 0.75) * 1000 - (Date.now() - opened)))
-  await page.click('.practice .button.primary')
+  await page.click('.play')
 }
 
 async function loop() {
@@ -88,7 +88,7 @@ async function loop() {
   await page.waitForTimeout(600)
   const opened = Date.now()
   await page.click('button[title="Practice"]')
-  await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 10000 })
+  await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 10000 })
   await startInTime(page, opened)
   await page.waitForTimeout((4 * 60) / 96 * 1000 + 12_000)
   const during = await page.textContent('.practice').catch(() => '')
@@ -96,7 +96,7 @@ async function loop() {
   await page.waitForTimeout(19_000)
   const later = await page.textContent('.practice').catch(() => '')
   check('loop: the first passes are scored while it keeps going', /Finished passes: \d+%, \d+%/.test(later), (later.match(/Looping.*?%(, \d+%)*/) ?? [''])[0])
-  await page.click('.practice .button.primary') // Stop
+  await page.click('.play') // Stop
   await page.waitForSelector('.practice-results', { timeout: 10000 })
   await page.waitForTimeout(800)
   const text = (await page.textContent('.practice')).replace(/\s+/g, ' ')
@@ -131,10 +131,10 @@ async function cursor() {
   await page.waitForTimeout(600)
   const opened = Date.now()
   await page.click('button[title="Practice"]')
-  await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 10000 })
+  await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 10000 })
   await startInTime(page, opened)
   await page.waitForTimeout((4 * 60) / 96 * 1000 + seconds * 1000 - 1500)
-  await page.click('.practice .button.primary') // Stop
+  await page.click('.play') // Stop
   await page.waitForSelector('.practice-results', { timeout: 10000 })
   const text = (await page.textContent('.practice-results')).replace(/\s+/g, ' ')
   const hit = Number(text.match(/(\d+) of \d+ notes/)?.[1])
@@ -169,10 +169,10 @@ async function edge() {
   await page.waitForTimeout(300)
   const opened = Date.now()
   await page.click('button[title="Practice"]')
-  await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 10000 })
+  await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 10000 })
   await startInTime(page, opened)
   await page.waitForTimeout((4 * 60) / 96 * 1000 + seconds * 1000 + 1500)
-  await page.click('.practice .button.primary') // Stop
+  await page.click('.play') // Stop
   await page.waitForSelector('.practice-results', { timeout: 10000 })
   await page.waitForTimeout(800)
   const text = (await page.textContent('.practice')).replace(/\s+/g, ' ')

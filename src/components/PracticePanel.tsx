@@ -8,10 +8,11 @@ import { noteName } from '../tuner/tuning'
 import { DELAY_SOURCE_TEXT, type TakeDetails } from '../practice/takeReport'
 import { timingHabits } from '../practice/tendencies'
 import { TRAINER_STEPS, TRAINER_THRESHOLDS } from '../practice/trainer'
+import type { PracticeWay } from '../practice/deviceSettings'
 import type { PracticeActions, PracticeResult, PracticeState } from '../practice/usePractice'
 import { Shape } from './GradeShape'
 import { HistoryView } from './HistoryView'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
 import { TakeReportDialog } from './TakeReportDialog'
 
 const percent = (share: number) => `${Math.round(share * 100)}%`
@@ -59,44 +60,56 @@ function Results({
           {summary.missed} missed
         </li>
       </ul>
-      <p className="practice-detail">
-        {summary.typicalOffsetMs !== null && (
-          <>Typically {Math.round(summary.typicalOffsetMs)} ms from the beat. </>
-        )}
-        {result.latencySource === 'measured' &&
-          summary.biasMs !== null &&
-          Math.abs(summary.biasMs) >= 15 && (
-            <>
-              Overall you played about {Math.abs(Math.round(summary.biasMs))} ms{' '}
-              {summary.biasMs > 0 ? 'behind' : 'ahead of'} the beat.{' '}
-            </>
-          )}
-        Delay used: {result.latencyMs} ms ({DELAY_SOURCE_TEXT[result.latencySource]}).
-        {summary.unscored > 0 && <> {summary.unscored} chords were not scored.</>}
-      </p>
       {habit && <p className="practice-detail practice-habit">In your recent takes: {habit}</p>}
-      <button type="button" className="toggle" onClick={onClear}>
-        <Icon name="close" />
-        Clear results
-      </button>
-      {onReport && (
-        <button type="button" className="toggle" onClick={onReport}>
-          Take report
+      <details className="practice-more">
+        <summary>Details</summary>
+        <p className="practice-detail">
+          {summary.typicalOffsetMs !== null && (
+            <>Typically {Math.round(summary.typicalOffsetMs)} ms from the beat. </>
+          )}
+          {result.latencySource === 'measured' &&
+            summary.biasMs !== null &&
+            Math.abs(summary.biasMs) >= 15 && (
+              <>
+                Overall you played about {Math.abs(Math.round(summary.biasMs))} ms{' '}
+                {summary.biasMs > 0 ? 'behind' : 'ahead of'} the beat.{' '}
+              </>
+            )}
+          Delay used: {result.latencyMs} ms ({DELAY_SOURCE_TEXT[result.latencySource]}).
+          {summary.unscored > 0 && <> {summary.unscored} chords were not scored.</>}
+        </p>
+        {onSave && (
+          <button
+            type="button"
+            className="toggle"
+            onClick={onSave}
+            title="Downloads the recording of this take with what the app heard, to find out why notes were missed"
+          >
+            Save take
+          </button>
+        )}
+      </details>
+      <div className="practice-after">
+        {onReport && (
+          <button type="button" className="toggle" onClick={onReport}>
+            Take report
+          </button>
+        )}
+        <button type="button" className="toggle" onClick={onClear}>
+          <Icon name="close" />
+          Clear results
         </button>
-      )}
-      {onSave && (
-        <button
-          type="button"
-          className="toggle"
-          onClick={onSave}
-          title="Downloads the recording of this take with what the app heard, to find out why notes were missed"
-        >
-          Save take
-        </button>
-      )}
+      </div>
     </div>
   )
 }
+
+/** `short` is for phones, which have no room for the whole label. */
+const WAYS: { way: PracticeWay; label: string; short: string; icon: IconName; about: string }[] = [
+  { way: 'score', label: 'Play along', short: 'Play along', icon: 'mic', about: 'Play starts the song, and every note you play is scored' },
+  { way: 'trainer', label: 'Speed trainer', short: 'Trainer', icon: 'up', about: 'Play repeats the selected bars, faster each time you play them well' },
+  { way: 'wait', label: 'Wait mode', short: 'Wait', icon: 'wait', about: 'The tab holds at each note until you play it, with no tempo to keep up with' },
+]
 
 interface Props {
   state: PracticeState
@@ -121,6 +134,7 @@ interface Props {
 export function PracticePanel({ state, actions, speed, takes, progress, recorded, listening, onListen, onStopListening, onMix, onLoopBar, onClearHistory, onDrill }: Props) {
   const heard = takes.find((take) => take.id === listening.takeId)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [report, setReport] = useState<TakeDetails | null>(null)
   const following = state.phase === 'following'
   const recording = state.phase === 'recording' || state.phase === 'starting' || following
@@ -128,12 +142,23 @@ export function PracticePanel({ state, actions, speed, takes, progress, recorded
   const { trainer } = state
   const practising = (recording && state.kind === 'practice') || trainer.running
   const busy = recording || trainer.running
+  // Settings make way for the take, and for its result.
+  if (practising && settingsOpen) setSettingsOpen(false)
 
   return (
     <section className="practice" aria-label="Practice">
       {state.error && (
         <p className="practice-message error-text" role="alert">
           {state.error}
+          {!state.micReady && !state.micOpening && !busy && (
+            <>
+              {' '}
+              Without it, Play just plays the song.{' '}
+              <button type="button" className="toggle" onClick={actions.retryMic}>
+                Try again
+              </button>
+            </>
+          )}
         </p>
       )}
       {state.notice && (
@@ -142,214 +167,237 @@ export function PracticePanel({ state, actions, speed, takes, progress, recorded
         </p>
       )}
 
+      {/* One line. During a take it says how it goes, and nothing else is in the way. */}
       <div className="practice-row practice-main">
-        <button
-          type="button"
-          className="button primary"
-          disabled={!state.micReady || measuring}
-          onClick={practising ? actions.stop : actions.start}
-        >
-          <Icon name={practising ? 'stop' : 'mic'} />
-          {practising ? (trainer.running ? 'Stop trainer' : 'Stop') : 'Start practice'}
-        </button>
-        {!busy && (
-          <button
-            type="button"
-            className="toggle"
-            disabled={!state.micReady}
-            title="The tab holds at each note until you play it, with no tempo to keep up with"
-            onClick={actions.startWait}
-          >
-            <Icon name="wait" />
-            Wait mode
-          </button>
+        {practising ? (
+          <>
+            <span className="practice-live" role="status">
+              {recording
+                ? state.live
+                  ? `${state.live.hit} / ${state.live.total} notes`
+                  : 'Listening…'
+                : // Between two rounds of the trainer: how the last one went.
+                  state.result && `${state.result.summary.hit} of ${state.result.summary.scored} notes`}
+            </span>
+            {trainer.status && (
+              <span className="practice-message trainer-status" role="status">
+                {trainer.status}
+              </span>
+            )}
+            {state.pass > 0 && (
+              <span className="practice-message" role="status">
+                Looping: pass {state.pass}
+                {state.passes.length > 0 && <>. Finished passes: {state.passes.map(percent).join(', ')}</>}
+              </span>
+            )}
+            {following && state.wait && (
+              <>
+                <span className="practice-message wait-status" role="status">
+                  Bar {state.wait.bar + 1}: play the note at the cursor.
+                  {state.wait.wrong === 'chord' && <strong> Not the whole chord yet, try again.</strong>}
+                  {typeof state.wait.wrong === 'number' && <strong> Heard {noteName(state.wait.wrong)}, try again.</strong>}
+                  {state.wait.passes > 0 && <> {state.wait.passes} times through.</>}
+                </span>
+                <span className="practice-spacer" />
+                <button type="button" className="toggle" title="Move on when the microphone will not catch this note" onClick={actions.skipWaitNote}>
+                  Skip note
+                </button>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="practice-ways" role="group" aria-label="What Play starts">
+              {WAYS.map(({ way, label, short, icon, about }) => (
+                <button
+                  key={way}
+                  type="button"
+                  className="toggle"
+                  aria-label={label}
+                  aria-pressed={state.way === way}
+                  disabled={busy}
+                  title={about}
+                  onClick={() => actions.setWay(way)}
+                >
+                  <Icon name={icon} />
+                  <span className="practice-label">{label}</span>
+                  <span className="practice-short">{short}</span>
+                </button>
+              ))}
+            </div>
+            {state.micOpening && (
+              <span className="practice-message" role="status">
+                Waiting for the microphone…
+              </span>
+            )}
+            <span className="practice-spacer" />
+            <button
+              type="button"
+              className="toggle"
+              disabled={busy}
+              aria-label="Make drill"
+              title="Turn the selected bars into an exercise: slow, in chunks, in other rhythms and on other strings"
+              onClick={onDrill}
+            >
+              <Icon name="exercise" />
+              <span className="practice-label">Make drill</span>
+            </button>
+            <button
+              type="button"
+              className="toggle"
+              aria-label={`History${takes.length > 0 ? `, ${takes.length} takes` : ''}`}
+              title="History"
+              aria-expanded={historyOpen}
+              aria-pressed={historyOpen}
+              onClick={() => setHistoryOpen((open) => !open)}
+            >
+              <Icon name="history" />
+              <span className="practice-label">History{takes.length > 0 ? ` (${takes.length})` : ''}</span>
+            </button>
+            <button
+              type="button"
+              className="toggle"
+              aria-label="Practice settings"
+              title="Input, delay, scoring and trainer settings"
+              aria-expanded={settingsOpen}
+              aria-pressed={settingsOpen}
+              onClick={() => setSettingsOpen((open) => !open)}
+            >
+              <Icon name="settings" />
+              <span className="practice-label">Settings</span>
+            </button>
+          </>
         )}
-        {following && (
-          <button type="button" className="toggle" title="Move on when the microphone will not catch this note" onClick={actions.skipWaitNote}>
-            Skip note
-          </button>
-        )}
-        {recording && state.kind === 'practice' && state.live && (
-          <span className="practice-live" role="status">
-            {state.live.hit} / {state.live.total} notes
-          </span>
-        )}
-        <span className="practice-spacer" />
-        <button
-          type="button"
-          className="toggle"
-          disabled={busy}
-          title="Turn the selected bars into an exercise: slow, in chunks, in other rhythms and on other strings"
-          onClick={onDrill}
-        >
-          <Icon name="exercise" />
-          Make drill
-        </button>
-        <button
-          type="button"
-          className="toggle"
-          aria-pressed={historyOpen}
-          aria-expanded={historyOpen}
-          onClick={() => setHistoryOpen((open) => !open)}
-        >
-          <Icon name="history" />
-          History{takes.length > 0 ? ` (${takes.length})` : ''}
-        </button>
       </div>
 
-      <div className="practice-groups">
-        <fieldset className="practice-group">
-          <legend>Input</legend>
-          <label className="field">
-            <span>Input</span>
-            <select
-              value={state.inputId ?? ''}
-              disabled={busy || state.inputs.length === 0}
-              onChange={(event) => actions.selectInput(event.target.value)}
+      {settingsOpen && (
+        <div className="practice-groups">
+          <fieldset className="practice-group">
+            <legend>Input</legend>
+            <label className="field">
+              <span>Input</span>
+              <select
+                value={state.inputId ?? ''}
+                disabled={busy || state.inputs.length === 0}
+                onChange={(event) => actions.selectInput(event.target.value)}
+              >
+                {state.inputs.length === 0 && <option value="">No input</option>}
+                {state.inputs.map((input) => (
+                  <option key={input.id} value={input.id}>
+                    {input.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div
+              className="meter"
+              role="meter"
+              aria-label="Input level"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(Math.min(1, state.level) * 100)}
             >
-              {state.inputs.length === 0 && <option value="">No input</option>}
-              {state.inputs.map((input) => (
-                <option key={input.id} value={input.id}>
-                  {input.label}
+              <div style={{ width: `${Math.min(100, Math.sqrt(state.level) * 100)}%` }} />
+            </div>
+            <label className="field">
+              <span>Delay</span>
+              <select
+                value={state.mode}
+                disabled={busy}
+                onChange={(event) => actions.setMode(event.target.value === 'measured' ? 'measured' : 'auto')}
+              >
+                <option value="auto">Automatic, from your playing</option>
+                <option value="measured" disabled={state.measuredMs === null}>
+                  {state.measuredMs === null ? 'Measured (not measured yet)' : `Measured, ${state.measuredMs} ms`}
                 </option>
-              ))}
-            </select>
-          </label>
-          <div
-            className="meter"
-            role="meter"
-            aria-label="Input level"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(Math.min(1, state.level) * 100)}
-          >
-            <div style={{ width: `${Math.min(100, Math.sqrt(state.level) * 100)}%` }} />
-          </div>
-          <label className="field">
-            <span>Delay</span>
-            <select
-              value={state.mode}
-              disabled={busy}
-              onChange={(event) => actions.setMode(event.target.value === 'measured' ? 'measured' : 'auto')}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="toggle"
+              disabled={!state.micReady || practising}
+              title="Hold a headphone against the microphone and let the app time its own sound"
+              onClick={measuring ? actions.stop : actions.measure}
             >
-              <option value="auto">Automatic, from your playing</option>
-              <option value="measured" disabled={state.measuredMs === null}>
-                {state.measuredMs === null ? 'Measured (not measured yet)' : `Measured, ${state.measuredMs} ms`}
-              </option>
-            </select>
-          </label>
-          <button
-            type="button"
-            className="toggle"
-            disabled={!state.micReady || practising}
-            title="Hold a headphone against the microphone and let the app time its own sound"
-            onClick={measuring ? actions.stop : actions.measure}
-          >
-            {measuring ? 'Stop measuring' : 'Measure delay'}
-          </button>
-        </fieldset>
-        <fieldset className="practice-group">
-          <legend>Scoring</legend>
-          <label className="field inline">
-            <span>Timing</span>
-            <select
-              value={state.leeway}
-              disabled={busy}
-              title="How far from the beat a note may be and still count as on time"
-              onChange={(event) => actions.setLeeway(event.target.value as TimingLeeway)}
-            >
-              {TIMING_LEEWAYS.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={state.liveMarks}
-              onChange={(event) => actions.setLiveMarks(event.target.checked)}
-            />
-            Mark notes while playing
-          </label>
-        </fieldset>
-        <fieldset className="practice-group">
-          <legend>Trainer</legend>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={trainer.enabled}
-              disabled={busy}
-              onChange={(event) => actions.setTrainer({ enabled: event.target.checked })}
-            />
-            Speed trainer
-          </label>
-          {trainer.enabled && (
-            <>
-              <label className="field inline">
-                <span>Move up at</span>
-                <select
-                  value={trainer.threshold}
-                  disabled={busy}
-                  onChange={(event) => actions.setTrainer({ threshold: Number(event.target.value) })}
-                >
-                  {TRAINER_THRESHOLDS.map((value) => (
-                    <option key={value} value={value}>
-                      {percent(value)} played
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field inline">
-                <span>Raise tempo by</span>
-                <select
-                  value={trainer.step}
-                  disabled={busy}
-                  onChange={(event) => actions.setTrainer({ step: Number(event.target.value) })}
-                >
-                  {TRAINER_STEPS.map((value) => (
-                    <option key={value} value={value}>
-                      {percent(value)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
-          )}
-        </fieldset>
-      </div>
+              {measuring ? 'Stop measuring' : 'Measure delay'}
+            </button>
+          </fieldset>
+          <fieldset className="practice-group">
+            <legend>Scoring</legend>
+            <label className="field inline">
+              <span>Timing</span>
+              <select
+                value={state.leeway}
+                disabled={busy}
+                title="How far from the beat a note may be and still count as on time"
+                onChange={(event) => actions.setLeeway(event.target.value as TimingLeeway)}
+              >
+                {TIMING_LEEWAYS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={state.liveMarks}
+                onChange={(event) => actions.setLiveMarks(event.target.checked)}
+              />
+              Mark notes while playing
+            </label>
+          </fieldset>
+          <fieldset className="practice-group">
+            <legend>Speed trainer</legend>
+            <label className="field inline">
+              <span>Move up at</span>
+              <select
+                value={trainer.threshold}
+                disabled={busy}
+                onChange={(event) => actions.setTrainer({ threshold: Number(event.target.value) })}
+              >
+                {TRAINER_THRESHOLDS.map((value) => (
+                  <option key={value} value={value}>
+                    {percent(value)} played
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field inline">
+              <span>Raise tempo by</span>
+              <select
+                value={trainer.step}
+                disabled={busy}
+                onChange={(event) => actions.setTrainer({ step: Number(event.target.value) })}
+              >
+                {TRAINER_STEPS.map((value) => (
+                  <option key={value} value={value}>
+                    {percent(value)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </fieldset>
+        </div>
+      )}
 
-      {trainer.enabled && !trainer.running && !trainer.status && (
+      {state.way === 'trainer' && !busy && !trainer.status && (
         <p className="practice-message">
           {speed >= 1
             ? 'The trainer raises the tempo up to the written one. Lower the tempo first, and select the bars to repeat.'
             : `The trainer repeats the selected bars from ${percent(speed)} tempo and moves up each time you play ${percent(trainer.threshold)} of the notes.`}
         </p>
       )}
-      {trainer.status && (
+      {trainer.status && !practising && (
         <p className="practice-message trainer-status" role="status">
           {trainer.status}
-        </p>
-      )}
-      {practising && state.pass > 0 && (
-        <p className="practice-message" role="status">
-          Looping: pass {state.pass}
-          {state.passes.length > 0 && <>. Finished passes: {state.passes.map(percent).join(', ')}</>}
         </p>
       )}
       {!practising && state.phase === 'results' && state.passes.length > 1 && (
         <p className="practice-message">
           {state.passes.length} passes: {state.passes.map(percent).join(', ')}. The result below is
           the last one.
-        </p>
-      )}
-      {following && state.wait && (
-        <p className="practice-message wait-status" role="status">
-          Bar {state.wait.bar + 1}: play the note at the cursor.
-          {state.wait.wrong === 'chord' && <strong> Not the whole chord yet, try again.</strong>}
-          {typeof state.wait.wrong === 'number' && <strong> Heard {noteName(state.wait.wrong)}, try again.</strong>}
-          {state.wait.passes > 0 && <> {state.wait.passes} times through.</>}
         </p>
       )}
       {!following && state.waitSummary && (
@@ -392,7 +440,7 @@ export function PracticePanel({ state, actions, speed, takes, progress, recorded
           a few bars; press Stop measuring when it has.
         </p>
       )}
-      {state.phase === 'results' && state.result && (
+      {!practising && state.phase === 'results' && state.result && (
         <Results
           result={state.result}
           habit={timingHabits(takes)[0]?.text}
@@ -425,7 +473,7 @@ export function PracticePanel({ state, actions, speed, takes, progress, recorded
         </div>
       )}
       {listening.error && <p className="practice-message">{listening.error}</p>}
-      {historyOpen && (
+      {historyOpen && !practising && (
         <HistoryView
           takes={takes}
           progress={progress}

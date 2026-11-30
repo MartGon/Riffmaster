@@ -52,7 +52,7 @@ await page.waitForFunction(() => !document.querySelector('.play')?.disabled, nul
 await page.click('.track:nth-child(5) .track-name')
 await page.waitForTimeout(1500)
 await page.click('button[title="Practice"]')
-await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 10000 })
+await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 10000 })
 
 const cursor = () =>
   page.evaluate(() => {
@@ -78,9 +78,9 @@ const onsets = (from, to) =>
     [from, to],
   )
 const now = () => page.evaluate(() => performance.now())
-const start = () => page.click('.practice .button.primary')
-const stop = () => page.click('.practice .button.primary')
-const waitIdle = () => page.waitForFunction(() => /Start/.test(document.querySelector('.practice .button.primary')?.textContent ?? ''), null, { timeout: 15000 })
+const start = () => page.click('.play')
+const stop = () => page.click('.play')
+const waitIdle = () => page.waitForFunction(() => /Start/.test(document.querySelector('.play')?.ariaLabel ?? ''), null, { timeout: 15000 })
 
 /** When the cursor first moves after a page time: the song has begun. */
 const cursorMoves = (from) =>
@@ -140,10 +140,13 @@ for (const [round, stopAfter] of [[1, 6000], [2, 4000], [3, 1200], [4, 4000], [5
   }
   check(`take ${round}: the cursor is shown after stopping`, (await cursor()) === 'shown', await cursor())
 }
-// Start pressed while the song plays: the take pauses it and counts in one
-// bar from the start of the bar, the cursor standing still meanwhile.
-await page.click('.play')
+// Practice turned on while the song plays, then Pause and Start at once: the take counts in
+// one bar from the start of the bar, the cursor standing still meanwhile.
+await page.click('button[title="Practice"]')
+await page.click('.play[aria-label="Play"]')
 await page.waitForTimeout(3000)
+await page.click('button[title="Practice"]')
+await page.waitForFunction(() => !document.querySelector('.practice .practice-message'), null, { timeout: 8000 })
 {
   // When the player reports playing again after the pause: the count-in begins.
   await page.evaluate(() => {
@@ -156,7 +159,15 @@ await page.waitForTimeout(3000)
     })
   })
   const t0 = await now()
-  await start()
+  await page.evaluate(() => {
+    const play = document.querySelector('.play')
+    play.click()
+    const again = setInterval(() => {
+      if (!play.ariaLabel.startsWith('Start')) return
+      clearInterval(again)
+      play.click()
+    }, 5)
+  })
   await page.waitForTimeout(4500)
   // What is heard in the first moment is the song, still sounding as it is paused.
   const times = (await onsets(t0, t0 + 4500)).filter((t) => t > 60)
@@ -183,7 +194,7 @@ await page.waitForTimeout(3000)
   await page.click('text=Clear results').catch(() => {})
   await page.waitForTimeout(300)
   check(
-    'a take started while the song plays counts in one bar, the cursor still',
+    'a take started right after the song is paused counts in one bar, the cursor still',
     clicks === 4 && countIn !== null && countIn > 2200 && countIn < 2900,
     `${clicks} clicks, cursor first moves ${countIn} ms after the first; heard at ${times.slice(0, 7).join(', ')} ms`,
   )

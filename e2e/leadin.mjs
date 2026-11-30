@@ -94,15 +94,15 @@ check('stopped, the range is the selection again', now?.startTick === sel && now
 // A take.
 const opened = Date.now()
 await page.click('button[title="Practice"]')
-await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 10000 })
+await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 10000 })
 const countIn = (4 * 60) / 96
 await page.waitForTimeout(Math.max(0, (LEAD - countIn - 0.75) * 1000 - (Date.now() - opened)))
-await page.click('.practice .button.primary')
+await page.click('.play')
 await page.waitForTimeout(countIn * 1000 + 700)
 const inTake = await tick()
 check('a take starts in the bar before the selection', inTake >= first && inTake < sel, String(inTake))
 await page.waitForTimeout(2 * loopSec * 1000 + 700)
-await page.click('.practice .button.primary')
+await page.click('.play')
 await page.waitForSelector('.practice-results', { timeout: 10000 })
 await page.waitForTimeout(800)
 const text = (await page.textContent('.practice')).replace(/\s+/g, ' ')

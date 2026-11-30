@@ -30,8 +30,8 @@ for (const [label, viewport] of [['sideways', { width: 844, height: 390 }], ['up
   await page.setInputFiles('input[type=file]', new URL('../samples/californication.gp', import.meta.url).pathname)
   await page.waitForFunction(() => !document.querySelector('.play')?.disabled, null, { timeout: 60000 })
   await page.click('button[title="Practice"]')
-  await page.waitForSelector('.practice button:has-text("Start practice"):not([disabled])', { timeout: 15000 })
-  await page.click('.practice button:has-text("Start practice")')
+  await page.waitForSelector('.play[aria-label="Start practice"]:not([disabled])', { timeout: 15000 })
+  await page.click('.play')
   await page.waitForTimeout(2500)
 
   if (label === 'sideways') {
@@ -50,7 +50,7 @@ for (const [label, viewport] of [['sideways', { width: 844, height: 390 }], ['up
   } else {
     check('upright: the practice panel stays during a take', (await shown(page, '.practice')) && (await shown(page, '.transport')))
     check('upright: no floating Stop', !(await shown(page, '.float-practice')))
-    await page.click('.practice button:has-text("Stop")')
+    await page.click('.play')
   }
   check(`${label}: no errors`, errors.length === 0, errors.slice(0, 2).join(' | '))
   await context.close()

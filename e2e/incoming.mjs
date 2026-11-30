@@ -175,9 +175,9 @@ check('a file opened with the app opens in the player', await page.waitForSelect
 // In the middle of a take: the take is dropped, not scored against the new song.
 await page.waitForFunction(() => !document.querySelector('.play')?.disabled, null, { timeout: 60000 })
 await page.click('button[title="Practice"]')
-await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 15000 })
-await page.click('.practice .button.primary')
-await page.waitForSelector('.practice button:has-text("Stop")', { timeout: 10000 })
+await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 15000 })
+await page.click('.play')
+await page.waitForSelector('.play[aria-label^="Stop"]', { timeout: 10000 })
 await page.waitForTimeout(1500)
 const was = await page.textContent('.song-title')
 await page.evaluate((bytes) => window.__launch({ files: [{ getFile: async () => new File([new Uint8Array(bytes)], 'other.gp4') }] }), [...fs.readFileSync(FILES[1])])

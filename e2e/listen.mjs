@@ -60,10 +60,10 @@ await page.waitForFunction(() => !document.querySelector('.play')?.disabled, nul
 await page.waitForTimeout(600)
 const opened = Date.now()
 await page.click('button[title="Practice"]')
-await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 10000 })
+await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 10000 })
 // One bar of count-in (3 s at 80 bpm) precedes the exercise.
 await page.waitForTimeout(Math.max(0, (LEAD - 3 - 0.75) * 1000 - (Date.now() - opened)))
-await page.click('.practice .button.primary')
+await page.click('.play')
 const got = await page.waitForSelector('.practice-results', { timeout: 40000 }).then(() => true, () => false)
 check('a take is made', got)
 await page.waitForTimeout(1500)
@@ -113,7 +113,7 @@ const before = await page.evaluate(() => {
   const api = window.__riffmaster.api()
   return { countIn: api.countInVolume, metronome: api.metronomeVolume, looping: api.isLooping }
 })
-await listenButton.click()
+await page.click('button[aria-label^="Listen to the take"]')
 await page.waitForFunction(() => window.__riffmaster.api().playerState === 1, null, { timeout: 8000 }).catch(() => {})
 await page.waitForFunction(() => window.__starts.length > 0, null, { timeout: 5000 }).catch(() => {})
 const starts = await page.evaluate(() => window.__starts)
@@ -137,7 +137,7 @@ const after = await page.evaluate(() => {
 check('Stop ends it, and the player is as it was', (await page.$('.listen-bar')) === null && !after.playing && after.speed === songSpeed && after.volume > 0 && JSON.stringify({ countIn: after.countIn, metronome: after.metronome, looping: after.looping }) === JSON.stringify(before), JSON.stringify(after))
 
 // A tap on the tab while listening moves within the take, which plays on from there.
-await listenButton.click()
+await page.click('button[aria-label^="Listen to the take"]')
 await page.waitForSelector('.listen-bar')
 await page.waitForFunction(() => window.__riffmaster.api().playerState === 1, null, { timeout: 8000 }).catch(() => {})
 await page.waitForTimeout(800)
@@ -159,17 +159,20 @@ await page.click('.listen-bar button:has-text("Stop")')
 await page.waitForTimeout(400)
 
 // Listen pressed while the song plays: the song stops and the take plays.
-await page.click('.play')
+await page.click('button[title="Practice"]')
+await page.click('.play[aria-label="Play"]')
 await page.waitForFunction(() => window.__riffmaster.api().playerState === 1, null, { timeout: 8000 }).catch(() => {})
+await page.click('button[title="Practice"]')
+await page.click('.practice button:has-text("History")')
 await page.waitForTimeout(500)
-await listenButton.click()
+await page.click('button[aria-label^="Listen to the take"]')
 await page.waitForTimeout(2500)
 check('Listen pressed while the song plays starts listening', (await page.$('.listen-bar')) !== null && (await page.evaluate(() => window.__riffmaster.api().playerState === 1)))
 await page.click('.listen-bar button:has-text("Stop")')
 await page.waitForTimeout(400)
 
 // The speed changed while listening: listening ends, and the new speed stays.
-await listenButton.click()
+await page.click('button[aria-label^="Listen to the take"]')
 await page.waitForSelector('.listen-bar')
 await page.waitForFunction(() => window.__riffmaster.api().playerState === 1, null, { timeout: 8000 }).catch(() => {})
 await page.focus('input[aria-label="Tempo"]')
@@ -182,13 +185,15 @@ check('a new speed while listening ends it, and is kept', (await page.$('.listen
 const newSpeed = kept
 
 // Start pressed while listening: listening ends first, and the take runs at the song's speed.
-await listenButton.click()
+await page.click('button[aria-label^="Listen to the take"]')
 await page.waitForSelector('.listen-bar')
 await page.waitForFunction(() => window.__riffmaster.api().playerState === 1, null, { timeout: 8000 }).catch(() => {})
-await page.click('.practice .button.primary')
+await page.click('.play') // Pause
+await page.waitForSelector('.play[aria-label^="Start"]:not(:disabled)')
+await page.click('.play')
 await page.waitForTimeout(400)
-check('Start ends listening, and the take runs at the song\'s speed', (await page.$('.listen-bar')) === null && (await page.evaluate(() => window.__riffmaster.api().playbackSpeed)) === newSpeed, String(await page.evaluate(() => window.__riffmaster.api().playbackSpeed)))
-await page.click('.practice button:has-text("Stop")').catch(() => {})
+check('Pause and Start end listening, and the take runs at the song\'s speed', (await page.$('.listen-bar')) === null && (await page.evaluate(() => window.__riffmaster.api().playbackSpeed)) === newSpeed, String(await page.evaluate(() => window.__riffmaster.api().playbackSpeed)))
+await page.click('.play[aria-label^="Stop"]', { timeout: 5000 }).catch(() => {})
 await page.waitForFunction(() => window.__riffmaster.api().playerState !== 1, null, { timeout: 8000 }).catch(() => {})
 await page.waitForTimeout(1500)
 await page.click('.practice-results button:has-text("Clear results")').catch(() => {})

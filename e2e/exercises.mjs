@@ -220,13 +220,13 @@ async function practice() {
   await openExercise(page, { exercise: 'minor-pentatonic' })
   const opened = Date.now()
   await page.click('button[title="Practice"]')
-  await page.waitForSelector('.practice select')
-  const micOk = await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 10000 }).then(() => true, () => false)
+  await page.waitForSelector('.practice-ways')
+  const micOk = await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 10000 }).then(() => true, () => false)
   check('practice: microphone opens', micOk)
   if (!micOk) { await browser.close(); return }
   // One bar of count-in (3 s at 80 bpm) precedes the exercise.
   await page.waitForTimeout(Math.max(0, (LEAD - 3 - 0.75) * 1000 - (Date.now() - opened)))
-  await page.click('.practice .button.primary')
+  await page.click('.play')
   // The take ends by itself when the exercise does.
   const got = await page.waitForSelector('.practice-results', { timeout: 40000 }).then(() => true, () => false)
   check('practice: the take ends with the exercise and shows results', got, got ? '' : (await page.textContent('.practice').catch(() => '')).slice(0, 200))
@@ -248,7 +248,7 @@ async function practice() {
     // The take can be saved as one file: the recording with the report inside.
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 10000 }).catch(() => null),
-      page.click('.practice-results button:has-text("Save take")').catch(() => null),
+      page.click('.practice-more summary').then(() => page.click('.practice-results button:has-text("Save take")')).catch(() => null),
     ])
     check('save: the take downloads as a WAV file', /^riffmaster-take-[\d-]+\.wav$/.test(download?.suggestedFilename() ?? ''), download?.suggestedFilename())
     if (download) {

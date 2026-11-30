@@ -2,14 +2,13 @@ import { clampSpeed } from '../lib/format'
 
 /** Settings of the speed trainer, which repeats a section and raises the tempo as it is mastered. */
 export interface TrainerSettings {
-  enabled: boolean
   /** Share of notes, from 0 to 1, that must be played to move up. */
   threshold: number
   /** How much the speed factor rises after a passed round. */
   step: number
 }
 
-export const defaultTrainerSettings: TrainerSettings = { enabled: false, threshold: 0.9, step: 0.05 }
+export const defaultTrainerSettings: TrainerSettings = { threshold: 0.9, step: 0.05 }
 
 export const TRAINER_THRESHOLDS = [0.8, 0.9, 0.95, 1]
 export const TRAINER_STEPS = [0.05, 0.1]

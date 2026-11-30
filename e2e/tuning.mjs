@@ -174,14 +174,14 @@ async function practice() {
   await page.selectOption('.tuning-picker select', '2')
   const opened = Date.now()
   await page.click('button[title="Practice"]')
-  await page.waitForSelector('.practice select')
-  const micOk = await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 10000 }).then(() => true, () => false)
+  await page.waitForSelector('.practice-ways')
+  const micOk = await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 10000 }).then(() => true, () => false)
   check('practice: microphone opens', micOk)
   if (!micOk) { await browser.close(); return }
   // One bar of count-in (3 s at 80 bpm) precedes the exercise.
   await page.waitForTimeout(Math.max(0, (LEAD - 3 - 0.75) * 1000 - (Date.now() - opened)))
   check('practice: the Tuning list can be changed before a take', await page.$eval('.tuning-picker select', (s) => s.disabled).catch(() => false) === false)
-  await page.click('.practice .button.primary')
+  await page.click('.play')
   await page.waitForTimeout(300)
   const locked = await page.$eval('.tuning-picker select', (s) => s.disabled)
   const got = await page.waitForSelector('.practice-results', { timeout: 40000 }).then(() => true, () => false)

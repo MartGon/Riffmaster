@@ -79,10 +79,10 @@ for (let go = 1; go <= 3; go++) {
   const page = await openSong(context, context)
   const opened = Date.now()
   await page.click('button[title="Practice"]')
-  await page.waitForFunction(() => !document.querySelector('.practice .button.primary')?.disabled, null, { timeout: 10000 })
+  await page.waitForFunction(() => document.querySelector('.play[aria-label^="Start"]:not(:disabled)'), null, { timeout: 10000 })
   const countIn = (4 * 60) / 96
   await page.waitForTimeout(Math.max(0, (LEAD - countIn - 0.75) * 1000 - (Date.now() - opened)))
-  await page.click('.practice .button.primary')
+  await page.click('.play')
   await page.waitForSelector('.practice-results', { timeout: (countIn + seconds + 10) * 1000 })
   await page.waitForTimeout(800)
   summary = (await page.textContent('.practice-results')).replace(/\s+/g, ' ')
