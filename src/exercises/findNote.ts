@@ -198,6 +198,8 @@ export function summarize(results: RoundResult[], factor: number): GameSummary {
   const worst = results
     .filter((result) => !result.found || result.wrong > 0 || (result.seconds ?? 0) > 3)
     .sort((a, b) => Number(a.found) - Number(b.found) || b.wrong - a.wrong || (b.seconds ?? 0) - (a.seconds ?? 0))
+    // Few strings ask for the same place often: it is listed once, at its worst.
+    .filter(({ target }, index, all) => all.findIndex((other) => other.target.string === target.string && other.target.midi === target.midi) === index)
     .slice(0, 3)
   return { score, perfect, grade, found: found.length, clean, total: results.length, accuracy: results.length > 0 ? clean / results.length : 0, averageSec, worst }
 }
@@ -309,9 +311,12 @@ export interface FindNoteStore {
   best: Record<string, number>
 }
 
-/** Some of the strings have a best score of their own, so that an easier game does not compete with the whole neck. */
-export const bestKey = ({ notes, neck, rounds, strings }: FindNoteSettings) =>
-  `${notes}-${neck}-${rounds}${strings.length > 0 ? `-strings${strings.join('')}` : ''}`
+/**
+ * Some of the strings have a best score of their own, so that an easier game does not compete
+ * with the whole neck. It is per tuning: two strings are a larger part of a bass than of a guitar.
+ */
+export const bestKey = ({ notes, neck, rounds, tuning, strings }: FindNoteSettings) =>
+  `${notes}-${neck}-${rounds}${strings.length > 0 ? `-${tuning}-strings${strings.join('')}` : ''}`
 
 export function loadFindNote(): FindNoteStore {
   try {

@@ -109,7 +109,18 @@ for (const [width, height] of [[320, 640], [390, 780], [667, 375]]) {
     return document.querySelector('.find-note').scrollWidth <= document.querySelector('.find-note').clientWidth + 1 && all.every((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().top === all[0].getBoundingClientRect().top)
   }))
 }
+for (const [width, height] of [[320, 568], [667, 375], [740, 360], [844, 390]]) {
+  await page.setViewportSize({ width, height })
+  await page.$eval('.find-note', (e) => { e.scrollTop = 0 })
+  check(`Start is in view at ${width}x${height}`, await page.evaluate(() => {
+    const start = document.querySelector('.find-note button[type=submit]')
+    const box = start.getBoundingClientRect()
+    return box.bottom <= innerHeight - 8 && start.contains(document.elementFromPoint(box.left + box.width / 2, box.bottom - 2))
+  }), await page.$eval('.find-note', (e) => `${e.scrollHeight} in ${e.clientHeight}`))
+  if (width === 667) await page.screenshot({ path: `${out}findnote-sideways.png` })
+}
 await page.setViewportSize({ width: 390, height: 780 })
+check('the chosen strings look alike, the last one pressed too', await page.evaluate(() => new Set([...document.querySelectorAll('.find-note-strings [aria-pressed="true"]')].map((e) => getComputedStyle(e).backgroundColor)).size === 1))
 await page.screenshot({ path: `${out}findnote-strings.png` })
 await page.reload()
 await page.waitForSelector('.library')

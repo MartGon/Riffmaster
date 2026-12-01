@@ -2504,6 +2504,26 @@ input[type='range'] {
   padding: 6px 2px;
 }
 
+/* As several are chosen in a row, the one just pressed must look like the others. */
+.find-note-strings .toggle[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+@media (hover: none) {
+  .find-note-strings .toggle[aria-pressed='false']:hover:not(:disabled) {
+    background: transparent;
+  }
+}
+
+/* Start stays in view where the dialog has to scroll. */
+.find-note form .dialog-buttons {
+  position: sticky;
+  bottom: -18px;
+  margin: 0 -20px -18px;
+  padding: 10px 20px 18px;
+  background: var(--surface);
+}
+
 /* The number of the string. */
 .find-note-strings .toggle small {
   font-size: 0.7rem;
@@ -2695,6 +2715,26 @@ input[type='range'] {
 
   .find-note-status {
     margin-top: 4px;
+  }
+
+  .dialog.find-note {
+    width: min(680px, calc(100vw - 32px));
+  }
+
+  .find-note .dialog-intro {
+    display: none;
+  }
+
+  .find-note form {
+    gap: 8px;
+  }
+
+  .find-note .field-row.exercise-options {
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  }
+
+  .find-note form .dialog-buttons {
+    padding-top: 4px;
   }
 }
 

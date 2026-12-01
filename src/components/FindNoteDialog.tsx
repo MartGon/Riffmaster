@@ -238,9 +238,8 @@ export function FindNoteDialog({ onClose }: Props) {
             <div className="find-note-worst">
               <h3>Worth another look</h3>
               <ul>
-                {/* A short range can ask for the same place twice in one game. */}
-                {summary.worst.map((item, index) => (
-                  <li key={index}>
+                {summary.worst.map((item) => (
+                  <li key={`${item.target.string}-${item.target.midi}`}>
                     {noteLabel(item.target.midi)} on the {stringLabel(open, item.target.string)}: fret {item.target.fret}
                   </li>
                 ))}

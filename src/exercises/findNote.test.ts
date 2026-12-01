@@ -145,6 +145,14 @@ describe('find the note: the score', () => {
   })
 })
 
+describe('find the note: what to look at again', () => {
+  it('lists a place once, at its worst', () => {
+    const late = (fret: number, seconds: number) => ({ target: target(40 + fret, fret), found: true, seconds, wrong: 0, points: 50 })
+    const { worst } = summarize([late(5, 4), late(5, 6), late(5, 5), late(3, 4)], 1)
+    expect(worst.map((item) => [item.target.fret, item.seconds])).toEqual([[5, 6], [3, 4]])
+  })
+})
+
 describe('find the note: a game', () => {
   it('counts the time from the prompt to the note', () => {
     const game = new FindNoteGame([target(45)], 1)
@@ -246,6 +254,7 @@ describe('find the note: what is remembered', () => {
     const settings = { ...DEFAULT_SETTINGS, strings: [0, 1] }
     expect(bestKey(settings)).not.toBe(bestKey(DEFAULT_SETTINGS))
     expect(bestKey(settings)).not.toBe(bestKey({ ...settings, strings: [1] }))
+    expect(bestKey(settings)).not.toBe(bestKey({ ...settings, tuning: 'bass' }))
     saveFindNote({ settings, best: {} })
     expect(loadFindNote().settings).toEqual(settings)
   })
