@@ -41,6 +41,7 @@ const written = await page.evaluate((index) => {
   const staff = window.__riffmaster.api().score.tracks[index].staves[0]
   return [84, 85].map((bar) => staff.bars[bar].voices[0].beats.flatMap((b) => b.notes.map((n) => n.realValue)))
 }, track)
+await page.click('.sound-settings > summary')
 await page.selectOption('.tuning-picker select', '-1')
 await page.waitForTimeout(700)
 await page.click('.topbar .button')

@@ -27,6 +27,7 @@ await page.waitForFunction(() => document.querySelectorAll('.score svg').length 
 await page.waitForTimeout(600)
 
 const capo = '.guitar-setup .tuning-picker select'
+await page.click('.sound-settings > summary')
 /** Every note as [string from the highest, fret], and what practice listens for. */
 const tab = () =>
   page.evaluate(() => {
@@ -66,7 +67,7 @@ await page.click('button:has-text("Tuner")')
 
 await page.click('button:has-text("Edit")')
 await page.waitForTimeout(300)
-check('editing waits until the tab is as written', /as written to edit/.test(await page.textContent('body')) && !(await page.$('.editor-panel')))
+check('editing waits until the tab is as written', /as written under Sound and tuning/.test(await page.textContent('body')) && !(await page.$('.editor-panel')))
 await page.click('.error button[aria-label="Dismiss"]').catch(() => {})
 await page.screenshot({ path: `${out}capo.png`, clip: { x: 0, y: 50, width: 260, height: 460 } })
 

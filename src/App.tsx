@@ -6,6 +6,7 @@ import { ExerciseDialog } from './components/ExerciseDialog'
 import { FindNoteDialog } from './components/FindNoteDialog'
 import { FindOnlineDialog } from './components/FindOnlineDialog'
 import { GuitarSetupPicker } from './components/GuitarSetupPicker'
+import { SoundSettings } from './components/SoundSettings'
 import { SongListsDialog } from './components/SongListsDialog'
 import { addToList, allLists, cleanListName, deleteList, type ListChanges, moveInList, removeFromList, renameList, songsInList } from './library/lists'
 import { practiceStreak, progressBySong, songProgress, weekMinutes } from './practice/progress'
@@ -99,7 +100,7 @@ function useMediaQuery(query: string): boolean {
   )
 }
 
-const SETUP_BLOCKS_EDIT = 'The tab is shown for your capo and strings. Set them back to as written to edit it.'
+const SETUP_BLOCKS_EDIT = 'The tab is shown for your capo and strings. To edit it, set them back to as written under Sound and tuning.'
 
 const PLAY_LABELS: Record<PracticeWay, string> = {
   score: 'Start practice',
@@ -246,6 +247,7 @@ export default function App() {
   )
   const tuner = useTuner(guitarTuning)
   const [fretboardOpen, setFretboardOpen] = useState(() => loadPrefs().showFretboard)
+  const [volumesShown, setVolumesShown] = useState(() => loadPrefs().showVolumes)
   const [fingeringOn, setFingeringOn] = useState(() => loadPrefs().showFingering)
   const fingersRef = useRef<HTMLDivElement>(null)
   const fingerings = useFingering(api, fingersRef, fingeringOn && songId !== null)
@@ -572,6 +574,22 @@ export default function App() {
       savePrefs({ showFretboard: !open })
       return !open
     })
+  }
+
+  const sidebar = useRef<HTMLElement>(null)
+  /** Scrolls the sidebar to the tracks, under their heading, which stays at the top. */
+  const showTracks = () => {
+    const list = sidebar.current
+    const tracks = list?.querySelector('.tracks')
+    const head = list?.querySelector('.sidebar-head')
+    if (!list || !tracks || !head) return
+    list.scrollTop += tracks.getBoundingClientRect().top - list.getBoundingClientRect().top - head.getBoundingClientRect().height
+  }
+  const toggleVolumes = () => {
+    // Pressed under a long list of sections, the volumes would appear out of sight.
+    if (!volumesShown) showTracks()
+    setVolumesShown(!volumesShown)
+    savePrefs({ showVolumes: !volumesShown })
   }
 
   const toggleFingering = () => {
@@ -1073,52 +1091,47 @@ export default function App() {
         inert={!inPlayer}
       >
         {/* Slid out of view on a narrow screen, the list must not take keyboard focus either. */}
-        <aside className="sidebar" aria-label="Tracks and sections" inert={narrow && !tracksOpen}>
-          <h2>Tracks</h2>
+        <aside ref={sidebar} className="sidebar" aria-label="Sections and tracks" inert={narrow && !tracksOpen}>
           {ready && (
-            <label className="master-volume">
-              <span>Volume</span>
-              <input
-                type="range"
-                min={0}
-                max={MAX_VOLUME}
-                step={0.05}
-                value={state.masterVolume}
-                aria-valuetext={`${Math.round(state.masterVolume * 100)}%`}
-                onChange={(event) => actions.setMasterVolume(Number(event.target.value))}
-              />
-              <span className="volume-value">{Math.round(state.masterVolume * 100)}%</span>
-            </label>
-          )}
-          {ready && (
-            <TuningPicker
-              tuning={activeTrack?.writtenTuning ?? []}
+            <SoundSettings
+              masterVolume={state.masterVolume}
               pitch={state.pitch}
-              onChange={actions.setPitch}
-              disabled={practiceBusy}
-            />
-          )}
-          {ready && activeTrack && activeTrack.writtenTuning.length > 0 && (
-            <GuitarSetupPicker
               track={activeTrack}
-              pitch={state.pitch}
-              setup={state.setups[activeTrack.index]}
-              onChange={(setup) => actions.setGuitarSetup(activeTrack.index, setup)}
-              disabled={practiceBusy || editor.state.active}
-            />
-          )}
-          {ready && (
-            <TrackList
-              tracks={state.tracks}
-              activeTrack={state.activeTrack}
-              actions={actions}
-              locked={practiceBusy}
-              onPick={() => setTracksOpen(false)}
-            />
+              setup={activeTrack && state.setups[activeTrack.index]}
+            >
+              <label className="master-volume">
+                <span>Volume</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={MAX_VOLUME}
+                  step={0.05}
+                  value={state.masterVolume}
+                  aria-valuetext={`${Math.round(state.masterVolume * 100)}%`}
+                  onChange={(event) => actions.setMasterVolume(Number(event.target.value))}
+                />
+                <span className="volume-value">{Math.round(state.masterVolume * 100)}%</span>
+              </label>
+              <TuningPicker
+                tuning={activeTrack?.writtenTuning ?? []}
+                pitch={state.pitch}
+                onChange={actions.setPitch}
+                disabled={practiceBusy}
+              />
+              {activeTrack && activeTrack.writtenTuning.length > 0 && (
+                <GuitarSetupPicker
+                  track={activeTrack}
+                  pitch={state.pitch}
+                  setup={state.setups[activeTrack.index]}
+                  onChange={(setup) => actions.setGuitarSetup(activeTrack.index, setup)}
+                  disabled={practiceBusy || editor.state.active}
+                />
+              )}
+            </SoundSettings>
           )}
           {ready && state.sections.length > 0 && (
             <>
-              <h2 className="sidebar-next">Sections</h2>
+              <h2>Sections</h2>
               <SectionList
                 sections={state.sections}
                 currentBar={state.currentBar}
@@ -1131,6 +1144,35 @@ export default function App() {
                   actions.selectBars(section.startBar, section.endBar, true)
                   setTracksOpen(false)
                 }}
+              />
+            </>
+          )}
+          {ready && (
+            <>
+              {/* Stays in sight below a long list of sections. */}
+              <div className="sidebar-head">
+                <h2>
+                  <button
+                    type="button"
+                    className="sidebar-jump"
+                    title="Go to the tracks"
+                    onClick={showTracks}
+                  >
+                    Tracks
+                    {activeTrack && <span className="sidebar-now">{activeTrack.label}</span>}
+                  </button>
+                </h2>
+                <button type="button" className="toggle" aria-pressed={volumesShown} title="The volume of each track" onClick={toggleVolumes}>
+                  Volumes
+                </button>
+              </div>
+              <TrackList
+                tracks={state.tracks}
+                activeTrack={state.activeTrack}
+                actions={actions}
+                locked={practiceBusy}
+                volumes={volumesShown}
+                onPick={() => setTracksOpen(false)}
               />
             </>
           )}

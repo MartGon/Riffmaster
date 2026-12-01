@@ -7,10 +7,12 @@ interface Props {
   actions: PlayerActions
   /** True during a practice take, which is tied to the track it started on. */
   locked?: boolean
+  /** Show a volume slider under each track. */
+  volumes: boolean
   onPick?: () => void
 }
 
-export function TrackList({ tracks, activeTrack, actions, locked = false, onPick }: Props) {
+export function TrackList({ tracks, activeTrack, actions, locked = false, volumes, onPick }: Props) {
   return (
     <ul className="tracks">
       {tracks.map((track) => (
@@ -28,6 +30,7 @@ export function TrackList({ tracks, activeTrack, actions, locked = false, onPick
           >
             <span className="track-title">{track.label}</span>
             {track.detail && <span className="track-detail">{track.detail}</span>}
+            {!volumes && track.volume !== 1 && <span className="track-detail">Volume {Math.round(track.volume * 100)}%</span>}
           </button>
           <button
             type="button"
@@ -49,20 +52,22 @@ export function TrackList({ tracks, activeTrack, actions, locked = false, onPick
           >
             S
           </button>
-          <label className="track-volume" title={`Volume ${Math.round(track.volume * 100)}%`}>
-            <input
-              type="range"
-              min={0}
-              max={MAX_VOLUME}
-              step={0.05}
-              value={track.volume}
-              aria-label={`Volume of ${track.name}`}
-              aria-valuetext={`${Math.round(track.volume * 100)}%`}
-              onChange={(event) => actions.setTrackVolume(track.index, Number(event.target.value))}
-              onDoubleClick={() => actions.setTrackVolume(track.index, 1)}
-            />
-            <span className="volume-value">{Math.round(track.volume * 100)}%</span>
-          </label>
+          {volumes && (
+            <label className="track-volume" title={`Volume ${Math.round(track.volume * 100)}%`}>
+              <input
+                type="range"
+                min={0}
+                max={MAX_VOLUME}
+                step={0.05}
+                value={track.volume}
+                aria-label={`Volume of ${track.name}`}
+                aria-valuetext={`${Math.round(track.volume * 100)}%`}
+                onChange={(event) => actions.setTrackVolume(track.index, Number(event.target.value))}
+                onDoubleClick={() => actions.setTrackVolume(track.index, 1)}
+              />
+              <span className="volume-value">{Math.round(track.volume * 100)}%</span>
+            </label>
+          )}
         </li>
       ))}
     </ul>

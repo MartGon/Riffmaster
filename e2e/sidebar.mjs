@@ -1,0 +1,95 @@
+// The sidebar: sound and tuning folded away, the sections, and the tracks, whose heading stays
+// in sight. Dev server on 5199; needs the sample tab. `node sidebar.mjs [url]`
+import { chromium } from 'playwright-core'
+
+const url = process.argv[2] ?? 'http://localhost:5199/'
+const out = new URL('.', import.meta.url).pathname
+const results = []
+const check = (name, ok, extra = '') => {
+  results.push(ok)
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? `  (${extra})` : ''}`)
+}
+const browser = await chromium.launch({ executablePath: '/usr/bin/brave-browser', headless: true })
+const errors = []
+const ready = (page) => page.waitForFunction(() => document.querySelector('.play') && !document.querySelector('.play').disabled, null, { timeout: 60000 })
+const summary = '.sound-settings > summary'
+const said = (page) => page.$eval(summary, (e) => e.textContent)
+const inView = (page, selector) =>
+  page.$eval(selector, (e) => {
+    const box = e.getBoundingClientRect()
+    const list = e.closest('.sidebar').getBoundingClientRect()
+    return box.top >= list.top - 1 && box.bottom <= list.bottom + 1
+  })
+const scroll = (page, end) => page.$eval('.sidebar', (e, end) => { e.scrollTop = end ? e.scrollHeight : 0 }, end)
+
+for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 390, 844]]) {
+  const context = await browser.newContext({ viewport: { width, height } })
+  const page = await context.newPage()
+  page.on('pageerror', (e) => errors.push(String(e)))
+  await page.goto(url)
+  await page.waitForSelector('.library')
+  await page.setInputFiles('input[type=file]', new URL('../samples/californication.gp', import.meta.url).pathname)
+  await ready(page)
+  await page.waitForTimeout(500)
+  if (label === 'phone') await page.click('.tracks-toggle')
+  await page.waitForTimeout(300)
+  check(`${label}: sound and tuning are folded, with nothing to say`, !(await page.isVisible('.tuning-picker')) && (await said(page)) === 'Sound and tuning')
+  check(`${label}: the sections come first`, await inView(page, '.section:nth-child(10)'))
+  check(`${label}: the Tracks heading is in sight, naming the track`, (await inView(page, '.sidebar-head')) && /Guitar Solo/.test(await page.textContent('.sidebar-now')))
+  await page.screenshot({ path: `${out}sidebar-${label}.png` })
+  await page.click('.sidebar-jump')
+  await page.waitForTimeout(200)
+  check(`${label}: it leads to the tracks`, (await inView(page, '.track:nth-child(1)')) && (await inView(page, '.sidebar-head')))
+  await scroll(page, false)
+  await page.click('.sidebar-head .toggle')
+  await page.waitForTimeout(200)
+  check(`${label}: Volumes shows the sliders, in sight`, (await page.$$('.track-volume')).length === (await page.$$('.track')).length && (await inView(page, '.track:nth-child(1) .track-volume')))
+  await page.focus('.track:nth-child(2) .track-volume input')
+  await page.keyboard.press('ArrowLeft')
+  await page.click('.sidebar-head .toggle')
+  check(`${label}: hidden again, a changed volume is still said`, (await page.$('.track-volume')) === null && /Volume 95%/.test(await page.textContent('.track:nth-child(2)')))
+  await scroll(page, true)
+  check(
+    `${label}: the heading does not sit on the last track`,
+    await page.evaluate(() => {
+      const row = document.querySelector('.track:last-child').getBoundingClientRect()
+      const head = document.querySelector('.sidebar-head').getBoundingClientRect()
+      return head.bottom <= row.top || head.top >= row.bottom
+    }),
+  )
+  await scroll(page, false)
+  await page.click(summary)
+  await page.selectOption('.tuning-picker select', '-1')
+  await page.selectOption('.guitar-setup .tuning-picker select', '2')
+  await page.focus('.master-volume input')
+  await page.keyboard.press('ArrowLeft')
+  // The list of strings inside folds on its own.
+  await page.click('.string-tuning summary')
+  await page.waitForTimeout(200)
+  check(`${label}: unfolding the strings works`, await page.isVisible('.string-row'))
+  await page.click('.string-tuning summary')
+  await page.waitForTimeout(800)
+  check(`${label}: and leaves the rest unfolded`, await page.isVisible('.master-volume'))
+  await scroll(page, false)
+  await page.click(summary)
+  await page.waitForTimeout(200)
+  check(`${label}: folded, it says what differs`, /volume 95%, E♭ standard, capo 2/.test(await said(page)), await said(page))
+  await page.focus(summary)
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(200)
+  check(`${label}: Space unfolds it`, await page.isVisible('.master-volume'))
+  await page.waitForTimeout(600)
+  await page.reload()
+  await page.click('.song-open')
+  await ready(page)
+  if (label === 'phone') await page.click('.tracks-toggle')
+  await page.waitForTimeout(300)
+  check(`${label}: it stays unfolded on the next visit`, await page.isVisible('.master-volume'))
+  check(`${label}: no sideways scrolling`, await page.$eval('.sidebar', (e) => e.scrollWidth <= e.clientWidth))
+  await context.close()
+}
+check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '))
+await browser.close()
+const failed = results.filter((ok) => !ok).length
+console.log(`\n${results.length - failed} passed, ${failed} failed`)
+process.exit(failed ? 1 : 0)

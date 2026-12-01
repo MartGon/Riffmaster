@@ -10,6 +10,10 @@ export interface Prefs {
   masterVolume: number
   /** Playing selected bars starts one bar before them. */
   leadIn: boolean
+  /** The sound and tuning settings beside the tab are unfolded. */
+  showSound: boolean
+  /** The volume of each track is shown. */
+  showVolumes: boolean
 }
 
 const KEY = 'riffmaster.prefs'
@@ -24,6 +28,8 @@ const defaults: Prefs = {
   showFingering: false,
   masterVolume: 1,
   leadIn: false,
+  showSound: false,
+  showVolumes: false,
 }
 
 export function loadPrefs(): Prefs {
@@ -40,6 +46,8 @@ export function loadPrefs(): Prefs {
           ? stored.masterVolume
           : 1,
       leadIn: stored.leadIn === true,
+      showSound: stored.showSound === true,
+      showVolumes: stored.showVolumes === true,
     }
   } catch {
     return { ...defaults }

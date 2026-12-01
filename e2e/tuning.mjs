@@ -88,6 +88,7 @@ async function ui() {
   await page.goto(APP)
   await page.waitForSelector('.library-empty')
   await openExercise(page, 'minor-pentatonic')
+  await page.click('.sound-settings > summary')
 
   const options = await page.$$eval('.tuning-picker option', (list) => list.map((o) => [o.value, o.textContent]))
   const label = (value) => options.find(([v]) => v === value)?.[1]
@@ -171,6 +172,7 @@ async function practice() {
   await page.goto(APP)
   await page.waitForSelector('.library-empty')
   await openExercise(page, 'minor-pentatonic')
+  await page.click('.sound-settings > summary')
   await page.selectOption('.tuning-picker select', '2')
   const opened = Date.now()
   await page.click('button[title="Practice"]')

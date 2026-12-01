@@ -26,6 +26,9 @@ const read = () =>
     bass: [...document.querySelectorAll('.track')].find((e) => e.textContent.includes('Bass')).querySelector('.volume-value').textContent,
     player: window.__riffmaster.api().masterVolume,
   }))
+check('the volumes are folded away', (await page.$('.track-volume')) === null && !(await page.isVisible(master)))
+await page.click('.sound-settings > summary')
+await page.click('.sidebar-head .toggle')
 await page.waitForSelector('.track-volume input')
 const sliders = (await page.$$('.track-volume input')).length
 check('there is a master volume and one volume per track', (await page.$(master)) !== null && sliders === (await page.$$('.tracks .track')).length, `${sliders} sliders`)
