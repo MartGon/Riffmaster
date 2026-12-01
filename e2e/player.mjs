@@ -84,10 +84,18 @@ async function run(label, viewport, colorScheme) {
   await page.waitForTimeout(300)
   check(`${label}: space pauses`, (await page.$eval('.play', (e) => e.getAttribute('aria-label'))) === 'Play')
 
-  // Stop returns to start
-  await page.click('button[aria-label="Stop"]')
+  await page.click('button[aria-label="Back to the start"]')
   await page.waitForTimeout(300)
-  check(`${label}: stop returns to start`, (await time()) === '0:00', await time())
+  check(`${label}: Back to the start goes there`, (await time()) === '0:00', await time())
+  await page.click('.play')
+  await page.waitForTimeout(2500)
+  const later = await page.$eval('input[aria-label="Position"]', (e) => Number(e.value))
+  await page.click('button[aria-label="Back to the start"]')
+  await page.waitForTimeout(400)
+  const sooner = await page.$eval('input[aria-label="Position"]', (e) => Number(e.value))
+  check(`${label}: while playing it plays on from there`, sooner < later && (await page.$eval('.play', (e) => e.getAttribute('aria-label'))) === 'Pause', `${later} -> ${sooner}`)
+  await page.click('.play')
+  await page.waitForTimeout(300)
 
   // Track switch
   if (tracks.length > 1) {

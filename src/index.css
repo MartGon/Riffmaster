@@ -931,11 +931,6 @@ button:disabled {
   outline: none;
 }
 
-/* Out of the way without moving what is beside it. */
-.unseen {
-  visibility: hidden;
-}
-
 .practice-short {
   display: none;
 }

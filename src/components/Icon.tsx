@@ -7,6 +7,12 @@ const paths = {
     </>
   ),
   stop: <rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none" />,
+  toStart: (
+    <>
+      <path d="M6 5.5v13" />
+      <path d="M19 5v14L8.5 12z" fill="currentColor" stroke="none" />
+    </>
+  ),
   loop: (
     <>
       <path d="M17 2.5l3.5 3.5L17 9.5" />

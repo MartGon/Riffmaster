@@ -104,13 +104,13 @@ export function Transport({
           </button>
           <button
             type="button"
-            className={play.icon === 'stop' ? 'icon-button unseen' : 'icon-button'}
+            className="icon-button"
             disabled={!playable}
-            aria-label="Stop"
-            title="Stop"
-            onClick={actions.stop}
+            aria-label="Back to the start"
+            title={state.hasLoopRange ? 'Back to the start of the selected bars' : 'Back to the start'}
+            onClick={actions.restart}
           >
-            <Icon name="stop" />
+            <Icon name="toStart" />
           </button>
           {/* Beside Play, because it decides what Play does. */}
           <Toggle
