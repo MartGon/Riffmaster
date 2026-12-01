@@ -265,7 +265,9 @@ export function Transport({
             title="Reset to the written tempo"
             onClick={() => actions.setSpeed(1)}
           >
-            <strong>{ready ? effectiveTempo(state.baseTempo, state.speed) : '–'}</strong> bpm
+            <span>
+              <strong>{ready ? effectiveTempo(state.baseTempo, state.speed) : '–'}</strong> bpm
+            </span>
             <span className="tempo-percent">{percent}%</span>
           </button>
         </div>

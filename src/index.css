@@ -1824,6 +1824,23 @@ input[type='range'] {
   stroke: var(--accent);
 }
 
+/* On a phone, either way up, the position has a line of its own above the buttons. */
+@media (max-width: 480px), (max-height: 500px) {
+  .seek {
+    order: -1;
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
+
+/* Easier to take hold of with a finger. */
+@media (pointer: coarse) {
+  .seek input,
+  .tempo input[type='range'] {
+    height: 28px;
+  }
+}
+
 /* Narrow screens: the track list becomes a slide-over panel. */
 
 @media (max-width: 800px), (max-height: 500px) {
@@ -2000,39 +2017,89 @@ input[type='range'] {
     padding: 6px 7px;
   }
 
-  /* Room for Practice beside Play. */
-  .seek {
-    flex-basis: 150px;
-    min-width: 150px;
-  }
 }
 
-@media (max-width: 380px) {
-  /* No room beside the icon, so the name goes under it as in the row below. */
+/* Held upright, the position has a line of its own, and the tempo is beside Play. */
+@media (max-width: 480px) and (min-height: 501px) {
+  .transport-row {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .transport-row:has(.seek) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .transport-row > .group:has(.play),
+  .transport-row > .tempo {
+    flex-wrap: nowrap;
+  }
+
+  /* The name under the icon, as in the row below. */
   .transport .toggle-main {
     flex-direction: column;
     gap: 1px;
-    padding: 4px 5px;
-    font-size: 0.64rem;
+    min-height: 42px;
+    padding: 4px 7px;
+    font-size: 0.7rem;
     line-height: 1.2;
   }
 
-  .seek {
-    flex-basis: 130px;
-    min-width: 130px;
-    gap: 6px;
+  .tempo {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: flex-end;
   }
 
-  .tempo input {
-    width: 90px;
+  .tempo input[type='range'] {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: 130px;
   }
 
   .tempo-readout {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
     min-width: 0;
+    padding: 2px 0 2px 4px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .tempo-percent {
+    margin-left: 0;
+    font-size: 0.75rem;
+  }
+}
+
+/* Closer together, to leave the tempo slider some length. */
+@media (max-width: 380px) and (min-height: 501px) {
+  .transport {
+    padding-inline: 10px;
+  }
+
+  .transport-row > .group {
+    gap: 2px;
+  }
+
+  .transport .icon-button {
+    width: 31px;
+  }
+
+  .transport .toggle-main {
+    padding-inline: 4px;
   }
 }
 
 @media (max-width: 340px) {
+  /* − and + are enough where the slider would be too short to set. */
+  .tempo input[type='range'] {
+    display: none;
+  }
+
   .practice-main {
     gap: 4px;
   }
@@ -2796,17 +2863,16 @@ kbd {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 12px;
-    padding: 4px 10px;
+    gap: 0 12px;
+    padding: 0 10px 4px;
   }
 
   .transport-row {
     display: contents;
   }
 
-  .seek {
-    flex: 1 1 160px;
-    min-width: 160px;
+  .seek input {
+    height: 24px;
   }
 
   .play {
@@ -2844,6 +2910,7 @@ kbd {
 
   .toggles {
     flex: 0 1 auto;
+    margin-left: auto;
   }
 
   .toggle-group + .toggle-group {
@@ -2915,19 +2982,8 @@ kbd {
 
 /* A small phone sideways: everything still on one line. */
 @media (max-height: 500px) and (max-width: 760px) {
-  .toggle-main .toggle-label,
-  .tempo-percent {
-    display: none;
-  }
-
   .transport {
-    gap: 4px 8px;
-  }
-
-  .seek {
-    flex-basis: 110px;
-    min-width: 110px;
-    gap: 6px;
+    column-gap: 8px;
   }
 
   .compact > .toggle,

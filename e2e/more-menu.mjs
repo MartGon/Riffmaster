@@ -133,9 +133,13 @@ for (const [width, height] of [[768, 1024], [480, 800], [390, 844], [360, 780], 
       }),
       menu: menu.left >= 0 && menu.right <= innerWidth && menu.top >= 0,
       height: Math.round(document.querySelector('.transport').getBoundingClientRect().height),
+      seek: Math.round(document.querySelector('input[aria-label="Position"]').getBoundingClientRect().width),
+      tempo: Math.round(document.querySelector('input[aria-label="Tempo"]').getBoundingClientRect().width),
     }
   })
-  check(`at ${width}x${height} all of it fits`, fit.page && fit.line && fit.whole && fit.menu && (height > 500 || fit.height <= 48), JSON.stringify(fit))
+  check(`at ${width}x${height} all of it fits`, fit.page && fit.line && fit.whole && fit.menu && (height > 500 ? width > 480 || fit.height <= 144 : fit.height <= 72), JSON.stringify(fit))
+  // On the smallest phone, and sideways, the tempo has only its − and +.
+  check(`at ${width}x${height} the sliders are long enough to set`, fit.seek >= width * 0.55 && (height <= 500 || width < 360 || fit.tempo >= 60), `position ${fit.seek}, tempo ${fit.tempo}`)
 }
 await page.setViewportSize({ width: 1280, height: 800 })
 await page.waitForTimeout(300)
