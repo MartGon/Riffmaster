@@ -28,6 +28,9 @@ describe('the track a song opens on', () => {
   it('does not count held notes', () => {
     expect(order(['Held', 27, [':4 3.3 -.3 -.3 -.3', ':4 -.3 -.3 -.3 -.3']], ['Struck', 27, [':4 3.3 3.3 r r', RESTS]])).toEqual(['Struck', 'Held'])
   })
+  it('does not count a part written on two staves twice', () => {
+    expect(order(['Twice', 27, [`${NOTES} \\staff ${NOTES}`]], ['Once', 27, [NOTES, ':4 3.3 r r r']])).toEqual(['Once', 'Twice'])
+  })
   it('is a bass before a busier voice, and before a silent guitar', () => {
     expect(order(['Voice', 52, [NOTES, NOTES]], ['Guitar', 27, [RESTS, RESTS]], ['Bass', 33, [NOTES, RESTS]])).toEqual(['Bass', 'Voice', 'Guitar'])
   })

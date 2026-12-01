@@ -42,12 +42,18 @@ chosen.sort((a, b) => Number(b === 'formats') - Number(a === 'formats'))
 
 fs.mkdirSync(logs, { recursive: true })
 /** Ends a process and all it has started. */
-const end = (child) => {
+const end = (child, signal = 'SIGTERM') => {
   try {
-    process.kill(-child.pid, 'SIGTERM')
+    process.kill(-child.pid, signal)
   } catch {
     // It has ended already.
   }
+}
+/** The same for one that may not heed it: Playwright only closes its browser. */
+const endForGood = (child) => {
+  end(child)
+  const timer = setTimeout(() => end(child, 'SIGKILL'), 5000)
+  void child.ended.then(() => clearTimeout(timer))
 }
 const children = new Set()
 const start = (command, args, log, env = {}) => {
@@ -62,8 +68,8 @@ const start = (command, args, log, env = {}) => {
   return child
 }
 const stop = async (child) => {
-  end(child)
-  await Promise.race([child.ended, new Promise((resolve) => setTimeout(resolve, 5000))])
+  endForGood(child)
+  await Promise.race([child.ended, new Promise((resolve) => setTimeout(resolve, 10_000))])
 }
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(signal, () => {
@@ -104,7 +110,7 @@ const run = async (name, args, env) => {
   let late = false
   const timer = setTimeout(() => {
     late = true
-    end(child)
+    endForGood(child)
   }, TIME_LIMIT)
   const code = await child.ended
   clearTimeout(timer)
@@ -114,7 +120,11 @@ const run = async (name, args, env) => {
   const passes = text.split('\n').filter((line) => line.startsWith('PASS')).length
   // Breaking off counts as failing, however well it went until then.
   if (late) failures.push(`took more than ${TIME_LIMIT / 60_000} minutes`)
-  else if (code !== 0 && failures.length === 0) failures.push(`broke off: ${text.split('\n').find((line) => /error/i.test(line))?.trim() ?? `exit code ${code}`}`)
+  else if (code !== 0 && failures.length === 0) {
+    const lines = text.split('\n').filter((line) => !line.startsWith('PASS'))
+    const why = lines.find((line) => /^(\w+\.)*\w*Error\b/.test(line)) ?? lines.find((line) => /error/i.test(line))
+    failures.push(`broke off: ${why?.trim() ?? `exit code ${code}`}`)
+  } else if (passes === 0 && name !== 'expected') failures.push('checked nothing')
   return { ok: code === 0 && failures.length === 0, passes, failures, log }
 }
 
@@ -147,14 +157,17 @@ const cannotRun = (names, why) => {
 const dev = chosen.filter((name) => !BUILT.includes(name))
 const built = chosen.filter((name) => BUILT.includes(name))
 if (dev.length > 0) {
-  await start(node, ['scripts/copy-assets.mjs'], `${logs}assets.log`).ended
-  const server = await serve(node, (port) => ['node_modules/next/dist/bin/next', 'dev', '--webpack', '-p', String(port)], `${logs}dev-server.log`)
+  const copied = (await start(node, ['scripts/copy-assets.mjs'], `${logs}assets.log`).ended) === 0
+  const server = copied && (await serve(node, (port) => ['node_modules/next/dist/bin/next', 'dev', '--webpack', '-p', String(port)], `${logs}dev-server.log`))
   if (!server) {
-    cannotRun(dev, `The dev server did not start (is another one running in this folder? see ${logs}dev-server.log)`)
+    cannotRun(dev, `The dev server did not start (is another one running in this folder? see assets.log and dev-server.log in ${logs})`)
   } else {
     const env = { APP_URL: server.url }
     // What the sample tab expects, which the practice checks compare with.
-    if (dev.some((name) => /expected\.json/.test(source(name))) && !missing('expected')) await run('expected', [], env)
+    if (dev.some((name) => /expected\.json/.test(source(name))) && !missing('expected')) {
+      const expected = await run('expected', [], env)
+      if (!expected.ok) console.log(`      expected.mjs failed, so the practice checks may compare with old notes: ${expected.failures[0]} (${expected.log})`)
+    }
     await runAll(dev, env)
     await stop(server.child)
   }

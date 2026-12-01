@@ -83,6 +83,25 @@ check('there is no song before the first', await page.$eval('button[aria-label="
 await page.click('button[aria-label="Next song in the list"]')
 await page.waitForFunction((t) => document.querySelector('.song-title')?.textContent === t, titles[1], { timeout: 30000 })
 check('Next opens the next song', (await place()) === 'Gig set 2 of 3', await place())
+// Sideways the position is in the top bar too, and a long title must not push the buttons about.
+await page.$eval('.song-title', (e) => { e.textContent = 'Hammer-ons and pull-offs, all four fingers, position 5' })
+for (const [width, height] of [[568, 320], [667, 375], [740, 360], [844, 390]]) {
+  await page.setViewportSize({ width, height })
+  await page.waitForTimeout(300)
+  const bar = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('.topbar button, .topbar .seek')].map((e) => ({ e, box: e.getBoundingClientRect() })).filter(({ box }) => box.width > 0)
+    return {
+      page: document.documentElement.scrollWidth <= innerWidth,
+      apart: all.every(({ box }, i) => i === 0 || box.left >= all[i - 1].box.right - 0.5),
+      next: document.querySelector('button[aria-label="Next song in the list"]').contains(document.elementFromPoint(...((b) => [b.right - 3, b.top + b.height / 2])(document.querySelector('button[aria-label="Next song in the list"]').getBoundingClientRect()))),
+      title: Math.round(document.querySelector('.song').getBoundingClientRect().width),
+      seek: Math.round(document.querySelector('.seek input').getBoundingClientRect().width),
+    }
+  })
+  check(`at ${width}x${height} a long title leaves the list's buttons alone`, bar.page && bar.apart && bar.next && bar.title >= 50 && bar.seek >= 100, JSON.stringify(bar))
+}
+await page.setViewportSize({ width: 1280, height: 800 })
+await page.$eval('.song-title', (e, title) => { e.textContent = title }, titles[1])
 await page.click('button[aria-label="Next song in the list"]')
 await page.waitForFunction((t) => document.querySelector('.song-title')?.textContent === t, titles[0], { timeout: 30000 })
 check('and the last has no next', await page.$eval('button[aria-label="Next song in the list"]', (b) => b.disabled))

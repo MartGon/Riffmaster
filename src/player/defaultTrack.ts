@@ -1,9 +1,12 @@
 import type * as alphaTab from '@coderline/alphatab'
 
-/** How many of a track's beats have a note that is struck, rather than held from the beat before. */
+/**
+ * How many of a track's beats have a note that is struck, rather than held from the beat before.
+ * On the staff with the most: a part written as both notation and tab is not two parts.
+ */
 function struckBeats(track: alphaTab.model.Track): number {
-  let count = 0
-  for (const staff of track.staves) {
+  const onStaff = (staff: alphaTab.model.Staff) => {
+    let count = 0
     for (const bar of staff.bars) {
       for (const voice of bar.voices) {
         for (const beat of voice.beats) {
@@ -11,8 +14,9 @@ function struckBeats(track: alphaTab.model.Track): number {
         }
       }
     }
+    return count
   }
-  return count
+  return Math.max(0, ...track.staves.map(onStaff))
 }
 
 /**

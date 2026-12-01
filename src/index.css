@@ -1853,7 +1853,7 @@ input[type='range'] {
 }
 
 /* On a phone held upright, the position has a line of its own above the buttons. */
-@media (max-width: 480px) and (min-height: 501px) {
+@media (max-width: 480px) and (min-height: 500.02px) {
   .seek {
     order: -1;
     flex: 1 1 100%;
@@ -1869,7 +1869,16 @@ input[type='range'] {
 
 .topbar:has(.seek) .song {
   flex: 0 1 auto;
-  max-width: 45%;
+  max-width: 35%;
+}
+
+/* Beside the buttons of a list, which must stay whole. */
+.topbar:has(.seek) .playlist {
+  flex-shrink: 0;
+}
+
+.topbar:has(.playlist) .seek {
+  min-width: 210px;
 }
 
 /* Easier to take hold of with a finger. */
@@ -1903,11 +1912,6 @@ input[type='range'] {
   .tracks-open .sidebar {
     transform: none;
     box-shadow: 4px 0 18px rgb(0 0 0 / 0.25);
-  }
-
-  /* Under the icon where there is room. */
-  .toggle-main .toggle-label {
-    display: inline;
   }
 
   .tempo input {
@@ -2068,7 +2072,7 @@ input[type='range'] {
 }
 
 /* Held upright, the position has a line of its own, and the tempo is beside Play. */
-@media (max-width: 480px) and (min-height: 501px) {
+@media (max-width: 480px) and (min-height: 500.02px) {
   .transport-row {
     flex-wrap: nowrap;
     gap: 8px;
@@ -2124,7 +2128,7 @@ input[type='range'] {
 }
 
 /* Closer together, to leave the tempo slider some length. */
-@media (max-width: 380px) and (min-height: 501px) {
+@media (max-width: 380px) and (min-height: 500.02px) {
   .transport {
     padding-inline: 10px;
   }

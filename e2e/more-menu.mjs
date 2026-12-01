@@ -141,6 +141,18 @@ for (const [width, height] of [[690, 1024], [480, 800], [390, 844], [360, 780], 
   // On the smallest phone, and sideways, the tempo has only its − and +.
   check(`at ${width}x${height} the sliders are long enough to set`, fit.seek >= (height > 500 ? width * 0.5 : 140) && (height <= 500 || width < 360 || fit.tempo >= 60), `position ${fit.seek}, tempo ${fit.tempo}`)
 }
+// A small window, or half a phone's screen, is short without being sideways.
+for (const [width, height] of [[320, 480], [360, 400], [412, 450], [540, 400], [560, 400]]) {
+  await page.setViewportSize({ width, height })
+  await page.waitForTimeout(300)
+  const fit = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth <= innerWidth,
+    title: Math.round(document.querySelector('.song').getBoundingClientRect().width),
+    seek: Math.round(document.querySelector('input[aria-label="Position"]').getBoundingClientRect().width),
+    tab: Math.round(document.querySelector('.viewport').getBoundingClientRect().height),
+  }))
+  check(`at ${width}x${height} nothing runs off the screen`, fit.page && fit.title >= 70 && fit.seek >= 100, JSON.stringify(fit))
+}
 for (const [width, height] of [[700, 1000], [768, 1024], [820, 1180], [1024, 768], [1279, 800]]) {
   await page.setViewportSize({ width, height })
   await page.waitForTimeout(300)

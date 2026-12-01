@@ -88,10 +88,11 @@ function isTyping(target: EventTarget | null): boolean {
 
 // Narrow screens, and phones held sideways, which are wide but short.
 const narrowScreen = '(max-width: 800px), (max-height: 500px)'
-const shortScreen = '(max-height: 500px)'
+/** A phone held sideways, but not a window that is merely small. */
+const sidewaysScreen = '(max-height: 500px) and (min-width: 560px)'
 /** Room for the controls in full, or else for all of them with their names under the icons. */
-const wideControls = '(min-width: 1280px) and (min-height: 501px)'
-const mediumControls = '(min-width: 700px) and (min-height: 501px)'
+const wideControls = '(min-width: 1280px) and (min-height: 500.02px)'
+const mediumControls = '(min-width: 700px) and (min-height: 500.02px)'
 
 /** Whether a media query currently matches, following changes. */
 function useMediaQuery(query: string): boolean {
@@ -275,7 +276,7 @@ export default function App() {
   const roomForNames = useMediaQuery(wideControls)
   const roomForAll = useMediaQuery(mediumControls)
   /** A phone held sideways has room for the position in the top bar only. */
-  const seekAbove = useMediaQuery(shortScreen)
+  const seekAbove = useMediaQuery(sidewaysScreen)
   const sideways = useMediaQuery(SIDEWAYS)
   const inPlayer = songId !== null
   // The screen stays on while a song is open.
