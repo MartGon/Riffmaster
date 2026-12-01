@@ -23,6 +23,11 @@ export function effectiveTempo(baseTempo: number, speed: number): number {
   return Math.round(baseTempo * speed)
 }
 
+/** A shift in pitch, as in "−2 semitones". */
+export function semitones(shift: number): string {
+  return `${shift > 0 ? '+' : '−'}${Math.abs(shift)} semitone${Math.abs(shift) === 1 ? '' : 's'}`
+}
+
 /** When a take was played, as in "24 Nov, 14:05". */
 export function takeTime(timestamp: number): string {
   return new Date(timestamp).toLocaleString(undefined, {

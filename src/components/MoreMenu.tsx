@@ -4,15 +4,22 @@ import { Icon } from './Icon'
 interface Props {
   /** How many of the controls inside are on. */
   on: number
+  /** Playing or practising; the menu closes as it begins. */
+  busy: boolean
   children: ReactNode
 }
 
 /** The controls a small screen has no room for, with their names. Choosing one closes it. */
-export function MoreMenu({ on, children }: Props) {
+export function MoreMenu({ on, busy, children }: Props) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
+  const [wasBusy, setWasBusy] = useState(busy)
+  if (busy !== wasBusy) {
+    setWasBusy(busy)
+    if (busy) setOpen(false)
+  }
 
   useEffect(() => {
     if (!open) return
@@ -58,6 +65,8 @@ export function MoreMenu({ on, children }: Props) {
           </span>
         )}
       </button>
+      {/* A tap beside the menu only closes it: it must not move the song as well. */}
+      {open && <div className="more-backdrop" onClick={() => setOpen(false)} />}
       <div
         id={`${id}-menu`}
         className="more-menu"

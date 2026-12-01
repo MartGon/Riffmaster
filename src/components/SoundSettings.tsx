@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react'
+import { semitones } from '../lib/format'
 import { loadPrefs, savePrefs } from '../lib/prefs'
 import type { TrackInfo } from '../player/usePlayer'
 import { tuningName } from '../tuner/tuning'
@@ -20,7 +21,7 @@ export function SoundSettings({ masterVolume, pitch, track, setup, children }: P
   if (masterVolume !== 1) said.push(`volume ${Math.round(masterVolume * 100)}%`)
   if (pitch !== 0) {
     const tuning = track?.writtenTuning ?? []
-    said.push(tuning.length > 0 ? tuningName(tuning.map((midi) => midi + pitch)) : `${pitch > 0 ? '+' : '−'}${Math.abs(pitch)} semitones`)
+    said.push(tuning.length > 0 ? tuningName(tuning.map((midi) => midi + pitch)) : semitones(pitch))
   }
   if (setup?.capo !== undefined) said.push(setup.capo === 0 ? 'no capo' : `capo ${setup.capo}`)
   if (setup?.strings) said.push('strings retuned')

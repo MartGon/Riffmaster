@@ -100,7 +100,6 @@ function useMediaQuery(query: string): boolean {
   )
 }
 
-const SETUP_BLOCKS_EDIT = 'The tab is shown for your capo and strings. To edit it, set them back to as written under Sound and tuning.'
 
 const PLAY_LABELS: Record<PracticeWay, string> = {
   score: 'Start practice',
@@ -551,7 +550,10 @@ export default function App() {
       return
     }
     if (setupOn) {
-      setNotice(SETUP_BLOCKS_EDIT)
+      const names = state.tracks.filter((track) => state.setups[track.index]).map((track) => track.label)
+      setNotice(
+        `The tab is shown for your capo and strings on ${names.join(', ')}. To edit it, show that track and set them back to as written under Sound and tuning, ${narrow ? 'in the panel opened at the top' : 'beside the tab'}.`,
+      )
       return
     }
     if (practice.state.open) practice.actions.closePanel()
@@ -585,9 +587,15 @@ export default function App() {
     if (!list || !tracks || !head) return
     list.scrollTop += tracks.getBoundingClientRect().top - list.getBoundingClientRect().top - head.getBoundingClientRect().height
   }
+  const tracksHidden = () => {
+    const tracks = sidebar.current?.querySelector('.tracks')
+    return !!tracks && tracks.getBoundingClientRect().top >= sidebar.current!.getBoundingClientRect().bottom - 20
+  }
   const toggleVolumes = () => {
-    // Pressed under a long list of sections, the volumes would appear out of sight.
-    if (!volumesShown) showTracks()
+    // Pressed under a long list of sections, the volumes are out of sight: they are gone to.
+    const hidden = tracksHidden()
+    if (!volumesShown || hidden) showTracks()
+    if (volumesShown && hidden) return
     setVolumesShown(!volumesShown)
     savePrefs({ showVolumes: !volumesShown })
   }
@@ -645,7 +653,7 @@ export default function App() {
   const pressed = useRef<Element | null>(null)
   useEffect(() => {
     const onPress = (event: PointerEvent) => {
-      pressed.current = event.target instanceof Element ? event.target.closest('button, a') : null
+      pressed.current = event.target instanceof Element ? event.target.closest('button, a, summary') : null
     }
     const onTab = (event: KeyboardEvent) => {
       if (event.code === 'Tab') pressed.current = null
@@ -669,7 +677,7 @@ export default function App() {
         !editing &&
         target instanceof HTMLElement &&
         target !== pressed.current &&
-        target.matches('button:focus-visible, a:focus-visible, summary')
+        target.matches('button:focus-visible, a:focus-visible, summary:focus-visible')
       ) {
         return
       }
@@ -962,7 +970,8 @@ export default function App() {
               <button
                 type="button"
                 className="icon-button tracks-toggle"
-                aria-label="Tracks"
+                aria-label="Sections and tracks"
+                title="Sections and tracks"
                 aria-expanded={tracksOpen}
                 onClick={() => setTracksOpen((isOpen) => !isOpen)}
               >
@@ -1155,10 +1164,10 @@ export default function App() {
                   <button
                     type="button"
                     className="sidebar-jump"
-                    title="Go to the tracks"
+                    title={`Go to the tracks. Shown: ${activeTrack?.label ?? 'none'}`}
                     onClick={showTracks}
                   >
-                    Tracks
+                    Tracks <Icon name="down" size={12} />
                     {activeTrack && <span className="sidebar-now">{activeTrack.label}</span>}
                   </button>
                 </h2>
@@ -1260,7 +1269,11 @@ export default function App() {
       )}
 
       {ready && tuner.state.open && (
-        <TunerPanel state={tuner.state} tuning={guitarTuning} onClose={tuner.actions.close} />
+        <TunerPanel state={tuner.state} tuning={guitarTuning} onClose={(keyboard) => {
+            tuner.actions.close()
+            // To the button that opens it, or the menu that has it.
+            if (keyboard) document.querySelector<HTMLElement>('.more > .toggle, .transport button[title="Tuner"]')?.focus()
+          }} />
       )}
 
       {ready && planStep && (

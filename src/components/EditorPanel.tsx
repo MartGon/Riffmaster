@@ -173,8 +173,8 @@ export function EditorPanel({ state, actions, score, hasOriginal, onRestoreOrigi
           >
             {state.saving ? 'Saving…' : state.dirty ? 'Save' : 'Saved'}
           </button>
-          <button type="button" className="button" onClick={() => setDialog('more')}>
-            More
+          <button type="button" className="button" title="Song and track" onClick={() => setDialog('more')}>
+            Song
           </button>
           <button type="button" className="icon-button" aria-label="Close editor" title="Close editor" onClick={onClose}>
             <Icon name="close" />

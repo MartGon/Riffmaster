@@ -209,7 +209,7 @@ button:disabled {
   overflow-y: auto;
   /* The pinned heading must reach both edges, and not cover what the keyboard is on. */
   padding: 0 8px;
-  scroll-padding: 56px 0;
+  scroll-padding: 4rem 0;
   background: var(--surface);
   border-right: 1px solid var(--border);
 }
@@ -365,6 +365,14 @@ button:disabled {
   text-align: left;
 }
 
+.sidebar-jump svg {
+  vertical-align: -2px;
+}
+
+.sidebar-jump:hover {
+  color: var(--accent);
+}
+
 .sidebar-now {
   display: block;
   overflow: hidden;
@@ -386,6 +394,12 @@ button:disabled {
   margin: 10px 0 14px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--border);
+}
+
+/* Straight above the tracks, whose heading has a line of its own. */
+.sound-settings:has(+ .sidebar-head) {
+  margin-bottom: 0;
+  border-bottom: none;
 }
 
 .sound-settings > summary {
@@ -438,6 +452,21 @@ button:disabled {
 @media (pointer: coarse) {
   .sections .section-name {
     padding-block: 9px;
+  }
+
+  .sections .section .chip,
+  .track .chip {
+    width: 38px;
+    height: 38px;
+  }
+
+  .sound-settings > summary {
+    padding-block: 9px;
+  }
+
+  .sidebar-head .toggle {
+    min-height: 38px;
+    padding-inline: 12px;
   }
 }
 
@@ -1614,6 +1643,9 @@ select {
 /* Transport */
 
 .transport {
+  /* A layer of its own, above the rest of the page, for the menu and its backdrop. */
+  position: relative;
+  z-index: 6;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1868,6 +1900,13 @@ input[type='range'] {
   position: relative;
 }
 
+/* Over the whole page, but under the controls. */
+.more-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+
 .more-menu {
   position: absolute;
   right: 0;
@@ -1969,8 +2008,19 @@ input[type='range'] {
 }
 
 @media (max-width: 380px) {
-  .toggle-main .toggle-label {
-    display: none;
+  /* No room beside the icon, so the name goes under it as in the row below. */
+  .transport .toggle-main {
+    flex-direction: column;
+    gap: 1px;
+    padding: 4px 5px;
+    font-size: 0.64rem;
+    line-height: 1.2;
+  }
+
+  .seek {
+    flex-basis: 130px;
+    min-width: 130px;
+    gap: 6px;
   }
 
   .tempo input {

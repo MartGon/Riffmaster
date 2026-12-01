@@ -6,7 +6,8 @@ interface Props {
   state: TunerState
   /** Open-string pitches of the shown track, highest string first. */
   tuning: number[]
-  onClose: () => void
+  /** `keyboard` says that the button was pressed with one, which then needs somewhere to go. */
+  onClose: (keyboard: boolean) => void
 }
 
 /** Furthest the needle travels to either side, in cents. */
@@ -74,7 +75,7 @@ export function TunerPanel({ state, tuning, onClose }: Props) {
               ))}
           </ol>
         )}
-        <button type="button" className="icon-button tuner-close" aria-label="Close the tuner" title="Close" onClick={onClose}>
+        <button type="button" className="icon-button tuner-close" aria-label="Close the tuner" title="Close" onClick={(event) => onClose(event.detail === 0)}>
           <Icon name="close" />
         </button>
       </div>

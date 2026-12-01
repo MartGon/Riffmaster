@@ -95,7 +95,8 @@ export function Transport({
     <button
       type="button"
       className="toggle"
-      aria-pressed="true"
+      aria-pressed={narrow ? undefined : true}
+      aria-label={narrow ? 'Cancel selecting bars' : undefined}
       title="Stop selecting bars"
       disabled={practiceBusy}
       onClick={actions.cancelPicking}
@@ -278,7 +279,7 @@ export function Transport({
               {select}
               {metronome}
               {countIn}
-              <MoreMenu on={[state.leadIn, notationOn, fretboardOpen, fingeringOn, tunerOpen, editorOpen].filter(Boolean).length}>
+              <MoreMenu on={[state.leadIn, notationOn, fretboardOpen, fingeringOn, tunerOpen, editorOpen].filter(Boolean).length} busy={state.isPlaying || practiceBusy}>
                 {leadIn}
                 {view}
                 {tools}

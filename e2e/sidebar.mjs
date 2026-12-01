@@ -44,6 +44,11 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 390, 844
   await page.click('.sidebar-head .toggle')
   await page.waitForTimeout(200)
   check(`${label}: Volumes shows the sliders, in sight`, (await page.$$('.track-volume')).length === (await page.$$('.track')).length && (await inView(page, '.track:nth-child(1) .track-volume')))
+  await scroll(page, false)
+  await page.waitForTimeout(100)
+  await page.$eval('.sidebar-head .toggle', (e) => e.click())
+  await page.waitForTimeout(200)
+  check(`${label}: pressed again out of sight, it goes to them instead of hiding them`, (await page.$('.track-volume')) !== null && (await inView(page, '.track:nth-child(1) .track-volume')))
   await page.focus('.track:nth-child(2) .track-volume input')
   await page.keyboard.press('ArrowLeft')
   await page.click('.sidebar-head .toggle')
@@ -74,7 +79,15 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 390, 844
   await page.click(summary)
   await page.waitForTimeout(200)
   check(`${label}: folded, it says what differs`, /volume 95%, E♭ standard, capo 2/.test(await said(page)), await said(page))
-  await page.focus(summary)
+  if (label === 'desktop') {
+    // Clicked, as above, it leaves Space to the song.
+    await page.keyboard.press('Space')
+    check('desktop: Space plays after a click on it', (await page.waitForSelector('.play[aria-label="Pause"]', { timeout: 5000 }).then(() => true, () => false)) && !(await page.isVisible('.master-volume')))
+    await page.keyboard.press('Space')
+    await page.waitForSelector('.play[aria-label="Play"]')
+  }
+  await page.focus('.sidebar-jump')
+  for (let i = 0; i < 60 && !(await page.evaluate(() => document.activeElement.matches('.sound-settings > summary'))); i++) await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Space')
   await page.waitForTimeout(200)
   check(`${label}: Space unfolds it`, await page.isVisible('.master-volume'))
