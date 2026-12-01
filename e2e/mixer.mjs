@@ -12,7 +12,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/brave-browser'
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
-await page.goto('http://localhost:5199/')
+await page.goto(process.env.APP_URL ?? 'http://localhost:5199/')
 await page.waitForSelector('.library')
 check('the app is called RiffMaster', (await page.title()) === 'RiffMaster' && (await page.textContent('.brand')) === 'RiffMaster')
 await page.setInputFiles('input[type=file]', new URL('../samples/californication.gp', import.meta.url).pathname)

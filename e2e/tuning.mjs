@@ -1,12 +1,12 @@
 // The Tuning list: a song shifted by semitones sounds shifted, is practised
 // shifted, the tuner and fretboard follow, and the choice is kept with the song.
-// Needs the dev server (APP_URL, default port 5173). No tab file is needed.
+// Needs the dev server (APP_URL, default port 5199). No tab file is needed.
 // `node tuning.mjs ui|practice|all`
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import { synthesize } from '../src/practice/synth.ts'
 
-const APP = process.env.APP_URL ?? 'http://localhost:5173/'
+const APP = process.env.APP_URL ?? 'http://localhost:5199/'
 const out = new URL('.', import.meta.url).pathname
 const results = []
 const check = (name, ok, extra = '') => {

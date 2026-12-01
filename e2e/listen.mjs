@@ -1,12 +1,12 @@
 // Listen back: a practice take keeps its recording, lined up with the song, and can be
 // played under the tab as the take, the original, or both.
-// Needs the dev server (APP_URL, default port 5173). `node listen.mjs`
+// Needs the dev server (APP_URL, default port 5199). `node listen.mjs`
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import { synthesize } from '../src/practice/synth.ts'
 import { decodeWav } from '../src/practice/takeFile.ts'
 
-const APP = process.env.APP_URL ?? 'http://localhost:5173/'
+const APP = process.env.APP_URL ?? 'http://localhost:5199/'
 const out = new URL('.', import.meta.url).pathname
 const results = []
 const check = (name, ok, extra = '') => {

@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import http from 'node:http'
 
-const url = process.argv[2] ?? 'http://localhost:5198/'
+const url = process.argv[2] ?? process.env.BUILT_URL ?? 'http://localhost:5198/'
 const out = new URL('.', import.meta.url).pathname
 const FILES = ['guitarpro7-serenade.gp', 'guitarpro4-fade-to-black.gp4'].map((name) => `${out}formats/${name}`)
 const browser = await chromium.launch({

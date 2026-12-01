@@ -75,7 +75,7 @@ async function run(label, { trackRow, trackIndex, speedClicks = 0, mistakes = {}
   const errors = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(String(e)))
-  await page.goto('http://localhost:5199/')
+  await page.goto(process.env.APP_URL ?? 'http://localhost:5199/')
   await page.waitForSelector('.library')
   await page.setInputFiles('input[type=file]', new URL('../samples/californication.gp', import.meta.url).pathname)
   await page.waitForSelector('.tracks .track', { timeout: 30000 })
@@ -146,7 +146,7 @@ async function run(label, { trackRow, trackIndex, speedClicks = 0, mistakes = {}
   check(`${label}: notes are coloured in the tab`, Object.keys(coloured).length > 0, JSON.stringify(coloured))
   await page.screenshot({ path: `${out}practice-${label}-results.png` })
   // The player is usable again and the marks can be cleared.
-  await page.click('text=Clear results')
+  await page.click('button[aria-label="Clear results"]')
   await page.waitForTimeout(1500)
   const left = await page.$$eval('.score svg [fill]', (els) => els.filter((e) => /1e7b34|b35c00|c92a2a/.test(e.getAttribute('fill').toLowerCase())).length)
   check(`${label}: clearing removes the colours`, left === 0)

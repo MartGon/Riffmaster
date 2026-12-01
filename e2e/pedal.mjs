@@ -1,5 +1,5 @@
 // Foot pedal: Bluetooth page-turner keys drive playback, practice and sections.
-// Needs the dev server on port 5173 and the sample tab. `node pedal.mjs`
+// Needs the dev server on port 5199 and the sample tab. `node pedal.mjs`
 import { chromium } from 'playwright-core'
 
 const results = []
@@ -14,7 +14,7 @@ const browser = await chromium.launch({
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['microphone'] })).newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
-await page.goto('http://localhost:5173/')
+await page.goto(process.env.APP_URL ?? 'http://localhost:5199/')
 await page.waitForSelector('.library')
 await page.keyboard.press('PageDown')
 check('in the library the pedal does nothing', (await page.$('.library')) !== null && errors.length === 0)

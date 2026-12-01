@@ -1,13 +1,26 @@
 # Browser checks
 
-Scripts that drive the app in a real browser. They are run by hand, not by `npm test`.
+Scripts that drive the app in a real browser. They are run by hand, not by `npm test`:
+
+```sh
+npm run e2e                  # all of them, about half an hour
+npm run e2e -- player wait   # some of them
+```
+
+This starts the dev server, then builds and serves the app, on ports of its own, so no other
+dev server may be running in this folder. A check that fails is run once more: those that
+listen to live audio can fail while the computer is busy. What each one printed is in
+`e2e/logs/`. `sync.mjs` runs only when named, as it sends a wrong password to your Supabase
+project.
 
 They need:
 
-- a tab file at `samples/californication.gp` (not in the repository);
-- Brave at `/usr/bin/brave-browser` (any Chromium works; change `executablePath`);
-- the dev server on port 5199 (`npx next dev --webpack -p 5199`), and for `library.mjs`
-  the built app on port 5198 (`npm run build && node scripts/serve.mjs --port 5198`).
+- a tab file at `samples/californication.gp` (not in the repository), or most are skipped;
+- Brave at `/usr/bin/brave-browser` (any Chromium works; change `executablePath`).
+
+To run one on its own, start the dev server on port 5199 (`npx next dev --webpack -p 5199`),
+or give another address in `APP_URL`. Those that need the built app look for it on port 5198
+(`npm run build && node scripts/serve.mjs --port 5198`), or at `BUILT_URL`.
 
 | Script | Checks |
 |---|---|
@@ -34,19 +47,19 @@ They need:
 | `wake.mjs` | Playback after the audio was suspended, as iOS does; stalled playback |
 | `fingering.mjs` | Suggested fingers: numbers in the tab and on the fretboard, other tracks, the editor, phone sizes |
 | `exercises.mjs` | Built-in exercises: the dialog, scales, finger exercises, chords, the library, phone size, and a practice take on an exercise with its take report (also at phone size). Needs no tab file. `node exercises.mjs ui\|practice\|all` |
-| `tuning.mjs` | The Tuning list: choices named after the tuning they need, the output heard shifted (pitch read from what reaches the speakers), practice expecting and scoring the shifted notes, the tuner following, the choice kept with the song. Dev server on 5173 (or APP_URL); needs no tab file. `node tuning.mjs ui\|practice\|all` |
-| `plan.mjs` | Today's practice plan: built from the history, each step opened on its bars at its tempo, ticked off by today's takes, skipping, the warm-up, phone size. Dev server on 5173 (or APP_URL); needs the sample tab |
-| `drill.mjs` | Riff to exercise: a drill made from a plan step's bars, its parts and notes, played and scored, kept in the tuning, found again rather than added twice. Dev server on 5173 (or APP_URL); needs the sample tab |
-| `leadin.mjs` | Lead-in: selected bars start one bar early in plain Play and in a take, on every pass of a loop, without scoring that bar; the selection comes back afterwards. Dev server on 5173; run `expected.mjs` first; needs the sample tab |
-| `timing.mjs` | Timing habits: a performance late on every string change is reported, about the right size, in the result and the history. Dev server on 5173; needs the sample tab |
-| `wait.mjs` | Wait mode: the tab holds at each note until it is heard, names a wrong note, skips one the microphone misses, sums up, and adds nothing to the history. Dev server on 5173; needs the sample tab |
-| `pedal.mjs` | Foot pedal: page-turner keys play and stop, go back, reach the next section, start and stop a take, skip in wait mode; keys can be changed; typing, sliders and dialogs keep their keys. Dev server on 5173; needs the sample tab |
-| `findnote.mjs` | Find the note: prompts follow the played notes, a wrong note is named and costs points, time runs out, a score and best are kept. Dev server on 5173 |
-| `capo.mjs` | Capo and single strings: the tab is re-fretted for the player's guitar, notes below the capo move strings, practice listens for the same notes, the tuner and fretboard follow, editing waits, and the choice is kept. Dev server on 5173 |
-| `progress.mjs` | Progress per song: how much of a song is learned in the library and the history, the practice streak and this week's minutes, from takes written into storage. Dev server on 5173 |
-| `lists.mjs` | Lists of songs: put songs on a list, reorder them, play them through with Next and Previous, rename and delete the list; kept after a reload. Dev server on 5173 |
+| `tuning.mjs` | The Tuning list: choices named after the tuning they need, the output heard shifted (pitch read from what reaches the speakers), practice expecting and scoring the shifted notes, the tuner following, the choice kept with the song. Dev server on 5199; needs no tab file. `node tuning.mjs ui\|practice\|all` |
+| `plan.mjs` | Today's practice plan: built from the history, each step opened on its bars at its tempo, ticked off by today's takes, skipping, the warm-up, phone size. Dev server on 5199; needs the sample tab |
+| `drill.mjs` | Riff to exercise: a drill made from a plan step's bars, its parts and notes, played and scored, kept in the tuning, found again rather than added twice. Dev server on 5199; needs the sample tab |
+| `leadin.mjs` | Lead-in: selected bars start one bar early in plain Play and in a take, on every pass of a loop, without scoring that bar; the selection comes back afterwards. Dev server on 5199; run `expected.mjs` first; needs the sample tab |
+| `timing.mjs` | Timing habits: a performance late on every string change is reported, about the right size, in the result and the history. Dev server on 5199; needs the sample tab |
+| `wait.mjs` | Wait mode: the tab holds at each note until it is heard, names a wrong note, skips one the microphone misses, sums up, and adds nothing to the history. Dev server on 5199; needs the sample tab |
+| `pedal.mjs` | Foot pedal: page-turner keys play and stop, go back, reach the next section, start and stop a take, skip in wait mode; keys can be changed; typing, sliders and dialogs keep their keys. Dev server on 5199; needs the sample tab |
+| `findnote.mjs` | Find the note: prompts follow the played notes, a wrong note is named and costs points, time runs out, a score and best are kept. Dev server on 5199 |
+| `capo.mjs` | Capo and single strings: the tab is re-fretted for the player's guitar, notes below the capo move strings, practice listens for the same notes, the tuner and fretboard follow, editing waits, and the choice is kept. Dev server on 5199 |
+| `progress.mjs` | Progress per song: how much of a song is learned in the library and the history, the practice streak and this week's minutes, from takes written into storage. Dev server on 5199 |
+| `lists.mjs` | Lists of songs: put songs on a list, reorder them, play them through with Next and Previous, rename and delete the list; kept after a reload. Dev server on 5199 |
 | `incoming.mjs` | Find online: the links, the keyboard, phone sizes, the library's buttons; files shared to the app through the service worker, or opened with it; the manifest. Built app on port 5198; uses files fetched by `formats.mjs`; never contacts the sites |
-| `listen.mjs` | Listen back: a practice take keeps a recording lined up with the song, plays under the tab as the take, the original or both, and stops at the end or on Stop with the player put back. Dev server on 5173 |
+| `listen.mjs` | Listen back: a practice take keeps a recording lined up with the song, plays under the tab as the take, the original or both, and stops at the end or on Stop with the player put back. Dev server on 5199 |
 | `mixer.mjs` | Master and track volumes, remembered per device and per song; the app's name |
 | `editor.mjs` | The tab editor: typing, undo, clicks, copy and paste, bars, saving and restoring, the unsaved-changes question, new tabs, phone size. `node editor.mjs song\|new\|phone\|all` |
 | `theme.mjs` | The theme switch: system, light and dark, remembered after a reload and in other tabs, the score re-coloured |

@@ -107,13 +107,14 @@ Builds without these values have no sync button.
 | `npm run build` | Type check and production build into `out/` (plain static files) |
 | `npm run preview` | Serves the built app |
 | `npm test` | Unit tests (Vitest) |
+| `npm run e2e` | Browser checks, with servers of their own; see [e2e/](e2e/README.md) |
 | `npm run lint` | Lint (oxlint) |
 | `npm run sounds:setup` | Downloads the larger sound bank |
 | `npm run phone:setup` | Creates certificates for HTTPS on the local network |
 | `npm run dev:phone`, `npm run preview:phone` | The two servers above, over HTTPS for a phone |
 
 Browser checks that drive the app in a real browser are in [e2e/](e2e/README.md). They
-are run by hand.
+are run by hand, not by GitHub Actions.
 
 ## Built with
 

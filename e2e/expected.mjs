@@ -4,7 +4,7 @@ import fs from 'node:fs'
 const browser = await chromium.launch({ executablePath: '/usr/bin/brave-browser', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] })
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
 page.on('pageerror', (e) => console.log('[pageerror]', String(e).slice(0, 300)))
-await page.goto('http://localhost:5199/')
+await page.goto(process.env.APP_URL ?? 'http://localhost:5199/')
 await page.waitForSelector('.library')
 await page.setInputFiles('input[type=file]', new URL('../samples/californication.gp', import.meta.url).pathname)
 await page.waitForSelector('.tracks .track', { timeout: 30000 })

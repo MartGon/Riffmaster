@@ -1,7 +1,7 @@
 // Library and offline checks, run against the production build (vite preview).
 import { chromium } from 'playwright-core'
 
-const url = process.argv[2] ?? 'http://localhost:5198/'
+const url = process.argv[2] ?? process.env.BUILT_URL ?? 'http://localhost:5198/'
 const out = new URL('.', import.meta.url).pathname
 const SAMPLE = new URL('../samples/californication.gp', import.meta.url).pathname
 const browser = await chromium.launch({ executablePath: '/usr/bin/brave-browser', headless: true })

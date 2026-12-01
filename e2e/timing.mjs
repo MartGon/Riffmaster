@@ -1,5 +1,5 @@
 // Timing habits: a performance that is late on every string change is reported as such.
-// Needs the dev server on port 5173 and the sample tab. `node timing.mjs`
+// Needs the dev server on port 5199 and the sample tab. `node timing.mjs`
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -7,7 +7,7 @@ import path from 'node:path'
 import { synthesize } from '../src/practice/synth.ts'
 
 const out = new URL('.', import.meta.url).pathname
-const URL_APP = 'http://localhost:5173/'
+const URL_APP = process.env.APP_URL ?? 'http://localhost:5199/'
 const SAMPLE = new URL('../samples/californication.gp', import.meta.url).pathname
 const RATE = 48000
 const LEAD = 8

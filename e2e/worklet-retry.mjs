@@ -5,7 +5,7 @@
 // `node worklet-retry.mjs [url]`, against the built app (see README) or the dev server.
 import { chromium } from 'playwright-core'
 
-const url = process.argv[2] ?? 'http://localhost:5198/'
+const url = process.argv[2] ?? process.env.BUILT_URL ?? 'http://localhost:5198/'
 const file = new URL('formats/guitarpro7-serenade.gp', import.meta.url).pathname
 const results = []
 const check = (name, ok, extra = '') => {

@@ -1,9 +1,9 @@
 // Riff to exercise: a drill made from the bars of a plan step opens as its own
 // exercise, in the guitar's tuning, plays, can be practised, and is not added twice.
-// Needs the dev server (APP_URL, default port 5173) and samples/californication.gp.
+// Needs the dev server (APP_URL, default port 5199) and samples/californication.gp.
 import { chromium } from 'playwright-core'
 
-const APP = process.env.APP_URL ?? 'http://localhost:5173/'
+const APP = process.env.APP_URL ?? 'http://localhost:5199/'
 const SAMPLE = new URL('../samples/californication.gp', import.meta.url).pathname
 const results = []
 const check = (name, ok, extra = '') => {

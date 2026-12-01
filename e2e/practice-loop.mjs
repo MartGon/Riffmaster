@@ -59,7 +59,7 @@ async function open(wav, { trackRow = 5, leeway = 'normal' } = {}) {
   const errors = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(String(e)))
-  await page.goto('http://localhost:5199/')
+  await page.goto(process.env.APP_URL ?? 'http://localhost:5199/')
   await page.waitForSelector('.library')
   await page.evaluate((value) => localStorage.setItem('riffmaster.practice', JSON.stringify({ leeway: value })), leeway)
   await page.setInputFiles('input[type=file]', new URL('../samples/californication.gp', import.meta.url).pathname)

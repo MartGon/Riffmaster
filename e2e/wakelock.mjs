@@ -4,7 +4,7 @@
 // `node wakelock.mjs [url]` (dev server or built app).
 import { chromium } from 'playwright-core'
 
-const url = process.argv[2] ?? 'http://localhost:5199/'
+const url = process.argv[2] ?? process.env.APP_URL ?? 'http://localhost:5199/'
 const file = new URL('formats/guitarpro7-serenade.gp', import.meta.url).pathname
 const results = []
 const check = (name, ok, extra = '') => {

@@ -48,7 +48,7 @@ async function ui() {
   const page = await context.newPage()
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(String(e)))
-  await page.goto('http://localhost:5199/')
+  await page.goto(process.env.APP_URL ?? 'http://localhost:5199/')
   await page.waitForSelector('.library-empty')
   check('an empty library offers the exercises', (await page.locator('.library-buttons button:has-text("Exercises")').count()) === 1)
 
@@ -157,7 +157,7 @@ async function ui() {
   // Phone
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const small = await phone.newPage()
-  await small.goto('http://localhost:5199/')
+  await small.goto(process.env.APP_URL ?? 'http://localhost:5199/')
   await small.waitForSelector('.library-empty')
   await small.tap('.library-buttons button:has-text("Exercises")')
   await small.waitForSelector('dialog[open] select[name=exercise]')
@@ -215,7 +215,7 @@ async function practice() {
   const errors = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(String(e)))
-  await page.goto('http://localhost:5199/')
+  await page.goto(process.env.APP_URL ?? 'http://localhost:5199/')
   await page.waitForSelector('.library-empty')
   await openExercise(page, { exercise: 'minor-pentatonic' })
   const opened = Date.now()

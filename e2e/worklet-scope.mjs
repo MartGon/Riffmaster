@@ -5,7 +5,7 @@
 // line itself: after Play, `_N_E` must hold a value in the worklet.
 // `node worklet-scope.mjs [url]`, against the built app on port 5198 or the dev server.
 import { chromium } from 'playwright-core'
-const url = process.argv[2] ?? 'http://localhost:5198/'
+const url = process.argv[2] ?? process.env.BUILT_URL ?? 'http://localhost:5198/'
 const browser = await chromium.launch({ executablePath: '/usr/bin/brave-browser', headless: true })
 const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
 await context.addInitScript(() => {

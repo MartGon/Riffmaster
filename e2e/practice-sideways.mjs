@@ -4,7 +4,7 @@
 // Uses the browser's fake microphone. `node practice-sideways.mjs [url]`
 import { chromium } from 'playwright-core'
 
-const url = process.argv[2] ?? 'http://localhost:5199/'
+const url = process.argv[2] ?? process.env.APP_URL ?? 'http://localhost:5199/'
 const out = new URL('.', import.meta.url).pathname
 const results = []
 const check = (name, ok, extra = '') => {

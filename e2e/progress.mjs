@@ -1,9 +1,9 @@
 // Progress per song: how much of each song is learned, the practice streak and this
 // week's minutes, worked out from the practice history. Takes are written straight
-// into the library's storage. Needs the dev server (APP_URL, default port 5173).
+// into the library's storage. Needs the dev server (APP_URL, default port 5199).
 import { chromium } from 'playwright-core'
 
-const APP = process.env.APP_URL ?? 'http://localhost:5173/'
+const APP = process.env.APP_URL ?? 'http://localhost:5199/'
 const out = new URL('.', import.meta.url).pathname
 const results = []
 const check = (name, ok, extra = '') => {

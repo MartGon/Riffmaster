@@ -1,9 +1,9 @@
 // Lists of songs: put songs on a list, order them, play them through one after
 // another, rename and delete the list; it is kept with the songs.
-// Needs the dev server (APP_URL, default port 5173).
+// Needs the dev server (APP_URL, default port 5199).
 import { chromium } from 'playwright-core'
 
-const APP = process.env.APP_URL ?? 'http://localhost:5173/'
+const APP = process.env.APP_URL ?? 'http://localhost:5199/'
 const out = new URL('.', import.meta.url).pathname
 const results = []
 const check = (name, ok, extra = '') => {

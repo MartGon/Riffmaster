@@ -1,9 +1,9 @@
 // Today's practice plan: built from the history, opens each step ready to
 // practise, ticks steps off from today's takes, skips, and stays put after a reload.
-// Needs the dev server (APP_URL, default port 5173) and samples/californication.gp.
+// Needs the dev server (APP_URL, default port 5199) and samples/californication.gp.
 import { chromium } from 'playwright-core'
 
-const APP = process.env.APP_URL ?? 'http://localhost:5173/'
+const APP = process.env.APP_URL ?? 'http://localhost:5199/'
 const SAMPLE = new URL('../samples/californication.gp', import.meta.url).pathname
 const results = []
 const check = (name, ok, extra = '') => {

@@ -1,9 +1,9 @@
 // Capo and single strings: the tab is re-fretted for the player's guitar while the
 // song is scored as written, the tuner and fretboard follow, editing waits, and the
-// choice is kept with the song. Needs the dev server (APP_URL, default port 5173).
+// choice is kept with the song. Needs the dev server (APP_URL, default port 5199).
 import { chromium } from 'playwright-core'
 
-const APP = process.env.APP_URL ?? 'http://localhost:5173/'
+const APP = process.env.APP_URL ?? 'http://localhost:5199/'
 const out = new URL('.', import.meta.url).pathname
 const results = []
 const check = (name, ok, extra = '') => {

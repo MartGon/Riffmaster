@@ -1,12 +1,12 @@
 // Find the note: a whole game against a synthesized guitar through a fake microphone.
-// Needs the dev server on port 5173. `node findnote.mjs`
+// Needs the dev server on port 5199. `node findnote.mjs`
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import { synthesize } from '../src/practice/synth.ts'
 import { buildTargets, DEFAULT_SETTINGS } from '../src/exercises/findNote.ts'
 
 const out = new URL('.', import.meta.url).pathname
-const APP = 'http://localhost:5173/'
+const APP = process.env.APP_URL ?? 'http://localhost:5199/'
 const RATE = 48000
 const results = []
 const check = (name, ok, extra = '') => {

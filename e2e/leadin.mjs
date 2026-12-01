@@ -1,5 +1,5 @@
 // Lead-in: selected bars start one bar early, and that bar is not scored.
-// Needs the dev server on port 5173 and `node expected.mjs` run first. `node leadin.mjs`
+// Needs the dev server on port 5199 and `node expected.mjs` run first. `node leadin.mjs`
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 import { synthesize } from '../src/practice/synth.ts'
@@ -51,7 +51,7 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 const errors = []
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 page.on('pageerror', (e) => errors.push(String(e)))
-await page.goto('http://localhost:5173/')
+await page.goto(process.env.APP_URL ?? 'http://localhost:5199/')
 await page.waitForSelector('.library')
 await page.setInputFiles('input[type=file]', new URL('../samples/californication.gp', import.meta.url).pathname)
 await page.waitForFunction(() => !document.querySelector('.play')?.disabled, null, { timeout: 60000 })

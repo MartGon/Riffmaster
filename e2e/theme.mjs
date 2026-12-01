@@ -1,7 +1,7 @@
 // The theme switch: system, light and dark; remembered across reloads; the score re-coloured.
 import { chromium } from 'playwright-core'
 
-const url = process.argv[2] ?? 'http://localhost:5199/'
+const url = process.argv[2] ?? process.env.APP_URL ?? 'http://localhost:5199/'
 const out = new URL('.', import.meta.url).pathname
 const SAMPLE = new URL('../samples/californication.gp', import.meta.url).pathname
 const browser = await chromium.launch({ executablePath: '/usr/bin/brave-browser', headless: true })

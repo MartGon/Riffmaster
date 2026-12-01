@@ -18,7 +18,7 @@ const context = await browser.newContext({ viewport: { width: 844, height: 390 }
 const page = await context.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
-await page.goto('http://localhost:5199/')
+await page.goto(process.env.APP_URL ?? 'http://localhost:5199/')
 await page.waitForSelector('.library')
 await page.setInputFiles('input[type=file]', new URL('../samples/californication.gp', import.meta.url).pathname)
 await page.waitForFunction(() => !document.querySelector('.play')?.disabled, null, { timeout: 60000 })

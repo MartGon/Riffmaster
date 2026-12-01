@@ -32,7 +32,7 @@ async function openApp({ wav = null, viewport = { width: 1280, height: 800 } } =
   const errors = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(String(e)))
-  await page.goto('http://localhost:5199/')
+  await page.goto(process.env.APP_URL ?? 'http://localhost:5199/')
   await page.waitForSelector('.library')
   await page.setInputFiles('input[type=file]', new URL('../samples/californication.gp', import.meta.url).pathname)
   await page.waitForSelector('.tracks .track', { timeout: 30000 })

@@ -22,7 +22,7 @@ async function launch({ viewport = { width: 1280, height: 800 }, mobile = false 
   const errors = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(String(e)))
-  await page.goto('http://localhost:5199/')
+  await page.goto(process.env.APP_URL ?? 'http://localhost:5199/')
   await page.waitForSelector('.library')
   return { browser, page, errors }
 }
