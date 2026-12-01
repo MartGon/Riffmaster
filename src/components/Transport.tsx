@@ -1,6 +1,7 @@
 import { effectiveTempo, formatTime, MAX_SPEED, MIN_SPEED, SPEED_STEP } from '../lib/format'
 import type { PlayerActions, PlayerState } from '../player/usePlayer'
 import { Icon, type IconName } from './Icon'
+import { MoreMenu } from './MoreMenu'
 
 function Toggle(props: {
   icon: IconName
@@ -55,6 +56,8 @@ interface Props {
   onPedal: () => void
   /** Choosing bars by tapping: null when off, else the first bar tapped so far. */
   picking: { first: number | null } | null
+  /** A small screen: some of the controls move into a menu. */
+  narrow: boolean
 }
 
 export function Transport({
@@ -75,6 +78,7 @@ export function Transport({
   onToggleEditor,
   onPedal,
   picking,
+  narrow,
 }: Props) {
   const ready = state.status === 'ready'
   // Tracks without strings (drums, voices, piano) have no tab, so they are only ever shown in notation.
@@ -82,6 +86,91 @@ export function Transport({
   const notationOnly = active !== undefined && (active.percussion || active.tuning.length === 0)
   const playable = ready && state.canPlay && !practiceBusy
   const percent = Math.round(state.speed * 100)
+
+  const loop = (
+    <Toggle icon="loop" label="Loop" pressed={state.isLooping} disabled={!ready || practiceBusy} onChange={actions.setLooping} />
+  )
+  // One place for choosing bars and clearing them, so the row stays short on a phone.
+  const select = picking ? (
+    <button
+      type="button"
+      className="toggle"
+      aria-pressed="true"
+      title="Stop selecting bars"
+      disabled={practiceBusy}
+      onClick={actions.cancelPicking}
+    >
+      <Icon name="select" />
+      <span className="toggle-label">{narrow ? 'Cancel' : 'Selecting…'}</span>
+    </button>
+  ) : state.hasLoopRange ? (
+    <button
+      type="button"
+      className="toggle"
+      title="Clear selection"
+      aria-label="Clear selection"
+      disabled={practiceBusy}
+      onClick={actions.clearLoopRange}
+    >
+      <Icon name="close" />
+      <span className="toggle-label">{narrow ? 'Clear' : 'Clear selection'}</span>
+    </button>
+  ) : (
+    <button
+      type="button"
+      className="toggle"
+      title="Select bars: tap the first bar, then the last"
+      aria-label="Select bars"
+      disabled={!ready || practiceBusy}
+      onClick={actions.startPicking}
+    >
+      <Icon name="select" />
+      <span className="toggle-label">{narrow ? 'Select' : 'Select bars'}</span>
+    </button>
+  )
+  const leadIn = (
+    <button
+      type="button"
+      className="toggle"
+      aria-pressed={state.leadIn}
+      disabled={!ready || practiceBusy}
+      title="Lead-in: selected bars start one bar early, and that bar is not scored"
+      onClick={() => actions.setLeadIn(!state.leadIn)}
+    >
+      <Icon name="leadIn" />
+      <span className="toggle-label">Lead-in</span>
+    </button>
+  )
+  const metronome = (
+    <Toggle icon="metronome" label="Metronome" pressed={state.metronome} disabled={!ready} onChange={actions.setMetronome} />
+  )
+  const countIn = (
+    <Toggle icon="countIn" label="Count-in" pressed={state.countIn} disabled={!ready} onChange={actions.setCountIn} />
+  )
+  const view = (
+    <>
+      <Toggle
+        icon="notation"
+        label="Notation"
+        pressed={state.showNotation || notationOnly}
+        disabled={!ready || practiceBusy || notationOnly}
+        onChange={actions.setShowNotation}
+      />
+      <Toggle icon="fretboard" label="Fretboard" pressed={fretboardOpen} disabled={!ready} onChange={onToggleFretboard} />
+      <Toggle icon="fingering" label="Fingering" pressed={fingeringOn} disabled={!ready} onChange={onToggleFingering} />
+    </>
+  )
+  const tools = (
+    <>
+      <Toggle icon="tuner" label="Tuner" pressed={tunerOpen} disabled={!ready || practiceBusy} onChange={onToggleTuner} />
+      <button type="button" className="toggle" title="Foot pedal" disabled={!ready || practiceBusy} onClick={onPedal}>
+        <Icon name="pedal" />
+        <span className="toggle-label">{narrow ? 'Foot pedal' : 'Pedal'}</span>
+      </button>
+      <Toggle icon="edit" label="Edit" pressed={editorOpen} disabled={!ready || practiceBusy} onChange={onToggleEditor} />
+    </>
+  )
+  const notationOn = state.showNotation && !notationOnly
 
   return (
     <footer className="transport">
@@ -183,121 +272,35 @@ export function Transport({
 
       <div className="transport-row">
         <div className="group toggles">
-          <div className="toggle-group" role="group" aria-label="Playback">
-            <Toggle
-              icon="loop"
-              label="Loop"
-              pressed={state.isLooping}
-              disabled={!ready || practiceBusy}
-              onChange={actions.setLooping}
-            />
-            {/* One place for choosing bars and clearing them, so the row stays short on a phone. */}
-            {picking ? (
-              <button
-                type="button"
-                className="toggle"
-                aria-pressed="true"
-                title="Stop selecting bars"
-                disabled={practiceBusy}
-                onClick={actions.cancelPicking}
-              >
-                <Icon name="select" />
-                <span className="toggle-label">Selecting…</span>
-              </button>
-            ) : state.hasLoopRange ? (
-              <button
-                type="button"
-                className="toggle"
-                title="Clear selection"
-                aria-label="Clear selection"
-                disabled={practiceBusy}
-                onClick={actions.clearLoopRange}
-              >
-                <Icon name="close" />
-                <span className="toggle-label">Clear selection</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="toggle"
-                title="Select bars: tap the first bar, then the last"
-                aria-label="Select bars"
-                disabled={!ready || practiceBusy}
-                onClick={actions.startPicking}
-              >
-                <Icon name="select" />
-                <span className="toggle-label">Select bars</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="toggle"
-              aria-pressed={state.leadIn}
-              disabled={!ready || practiceBusy}
-              title="Lead-in: selected bars start one bar early, and that bar is not scored"
-              onClick={() => actions.setLeadIn(!state.leadIn)}
-            >
-              <Icon name="leadIn" />
-              <span className="toggle-label">Lead-in</span>
-            </button>
-            <Toggle
-              icon="metronome"
-              label="Metronome"
-              pressed={state.metronome}
-              disabled={!ready}
-              onChange={actions.setMetronome}
-            />
-            <Toggle
-              icon="countIn"
-              label="Count-in"
-              pressed={state.countIn}
-              disabled={!ready}
-              onChange={actions.setCountIn}
-            />
-          </div>
-          <div className="toggle-group" role="group" aria-label="View">
-            <Toggle
-              icon="notation"
-              label="Notation"
-              pressed={state.showNotation || notationOnly}
-              disabled={!ready || practiceBusy || notationOnly}
-              onChange={actions.setShowNotation}
-            />
-            <Toggle
-              icon="fretboard"
-              label="Fretboard"
-              pressed={fretboardOpen}
-              disabled={!ready}
-              onChange={onToggleFretboard}
-            />
-            <Toggle
-              icon="fingering"
-              label="Fingering"
-              pressed={fingeringOn}
-              disabled={!ready}
-              onChange={onToggleFingering}
-            />
-          </div>
-          <div className="toggle-group" role="group" aria-label="Tools">
-            <Toggle
-              icon="tuner"
-              label="Tuner"
-              pressed={tunerOpen}
-              disabled={!ready || practiceBusy}
-              onChange={onToggleTuner}
-            />
-            <button type="button" className="toggle pedal-toggle" title="Foot pedal" disabled={!ready || practiceBusy} onClick={onPedal}>
-              <Icon name="pedal" />
-              <span className="toggle-label">Pedal</span>
-            </button>
-            <Toggle
-              icon="edit"
-              label="Edit"
-              pressed={editorOpen}
-              disabled={!ready || practiceBusy}
-              onChange={onToggleEditor}
-            />
-          </div>
+          {narrow ? (
+            <div className="toggle-group compact" role="group" aria-label="Playback">
+              {loop}
+              {select}
+              {metronome}
+              {countIn}
+              <MoreMenu on={[state.leadIn, notationOn, fretboardOpen, fingeringOn, tunerOpen, editorOpen].filter(Boolean).length}>
+                {leadIn}
+                {view}
+                {tools}
+              </MoreMenu>
+            </div>
+          ) : (
+            <>
+              <div className="toggle-group" role="group" aria-label="Playback">
+                {loop}
+                {select}
+                {leadIn}
+                {metronome}
+                {countIn}
+              </div>
+              <div className="toggle-group" role="group" aria-label="View">
+                {view}
+              </div>
+              <div className="toggle-group" role="group" aria-label="Tools">
+                {tools}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </footer>

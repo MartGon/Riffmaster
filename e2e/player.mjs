@@ -7,6 +7,11 @@ const browser = await chromium.launch({
   headless: true,
   args: ['--autoplay-policy=no-user-gesture-required'],
 })
+// On a small screen some controls are in the More menu.
+const press = async (page, selector) => {
+  if ((await page.$('.more > .toggle')) && (await page.$(`.more-menu ${selector}`)) && !(await page.$('.more-menu:not([hidden])'))) await page.click('.more > .toggle')
+  await page.click(selector)
+}
 const results = []
 const check = (name, ok, extra = '') => {
   results.push(ok)
@@ -122,12 +127,12 @@ async function run(label, viewport, colorScheme) {
 
   // Notation toggle
   const h1 = await page.$eval('.score', (e) => e.scrollHeight)
-  await page.click('button[title="Notation"]')
+  await press(page, 'button[title="Notation"]')
   await page.waitForTimeout(3000)
   const h2 = await page.$eval('.score', (e) => e.scrollHeight)
   check(`${label}: notation toggle changes the score`, h2 > h1, `height ${h1} -> ${h2}`)
   await page.screenshot({ path: `${out}${label}-3-notation.png` })
-  await page.click('button[title="Notation"]')
+  await press(page, 'button[title="Notation"]')
   await page.waitForTimeout(3000)
 
   // Loop selection by dragging over two bars

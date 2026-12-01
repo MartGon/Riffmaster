@@ -2,6 +2,11 @@
 // Needs the dev server on port 5199. `node fingering.mjs`
 import { chromium } from 'playwright-core'
 
+// On a small screen some controls are in the More menu.
+const press = async (page, selector) => {
+  if ((await page.$('.more > .toggle')) && (await page.$(`.more-menu ${selector}`)) && !(await page.$('.more-menu:not([hidden])'))) await page.click('.more > .toggle')
+  await page.click(selector)
+}
 const results = []
 const check = (name, ok, extra = '') => {
   results.push(ok)
@@ -34,7 +39,7 @@ const count = (page) => page.$$eval('.finger', (spans) => spans.length)
   await page.click('.track:nth-child(5) .track-name') // rhythm guitar
   await page.waitForTimeout(1500)
   check('fingering is off to begin with', (await count(page)) === 0)
-  await page.click('button[title="Fingering"]')
+  await press(page, 'button[title="Fingering"]')
   await page.waitForTimeout(500)
   const fingers = await drawn(page)
   const total = await count(page)
@@ -56,7 +61,7 @@ const count = (page) => page.$$eval('.finger', (spans) => spans.length)
   await shot(page, 'fingering-desktop.png')
 
   // Fretboard
-  await page.click('button[title="Fretboard"]')
+  await press(page, 'button[title="Fretboard"]')
   await page.evaluate(() => {
     const api = window.__riffmaster.api()
     api.tickPosition = api.score.masterBars[24].start
@@ -103,15 +108,15 @@ const count = (page) => page.$$eval('.finger', (spans) => spans.length)
 
   // Notation on: numbers stay on the tab staff, one per note.
   const bassTotal = await count(page)
-  await page.click('button[title="Notation"]')
+  await press(page, 'button[title="Notation"]')
   await page.waitForTimeout(2500)
   check('with notation shown each note still has one number', (await count(page)) === bassTotal, `${await count(page)} vs ${bassTotal}`)
   await shot(page, 'fingering-notation.png')
-  await page.click('button[title="Notation"]')
+  await press(page, 'button[title="Notation"]')
   await page.waitForTimeout(2000)
 
   // Editing changes the suggestion.
-  await page.click('button[title="Edit"]')
+  await press(page, 'button[title="Edit"]')
   await page.waitForTimeout(800)
   const before = JSON.stringify(await drawn(page))
   await page.keyboard.press('9')
@@ -121,13 +126,13 @@ const count = (page) => page.$$eval('.finger', (spans) => spans.length)
   await page.keyboard.press('Control+z')
   await page.waitForTimeout(1200)
   check('undo puts the fingering back', JSON.stringify(await drawn(page)) === before)
-  await page.click('button[title="Edit"]')
+  await press(page, 'button[title="Edit"]')
 
   // Off again, and remembered.
-  await page.click('button[title="Fingering"]')
+  await press(page, 'button[title="Fingering"]')
   await page.waitForTimeout(300)
   check('turning it off takes the numbers away', (await count(page)) === 0)
-  await page.click('button[title="Fingering"]')
+  await press(page, 'button[title="Fingering"]')
   await page.waitForTimeout(300)
   const remembered = await page.evaluate(() => JSON.parse(localStorage.getItem('riffmaster.prefs')).showFingering)
   check('the choice is remembered on this device', remembered === true)
@@ -149,7 +154,7 @@ const count = (page) => page.$$eval('.finger', (spans) => spans.length)
   await page.click('.tracks-toggle')
   await page.click('.track:nth-child(5) .track-name')
   await page.waitForTimeout(1500)
-  await page.tap('button[title="Fingering"]')
+  await press(page, 'button[title="Fingering"]')
   await page.waitForTimeout(500)
   const fits = await page.evaluate(() => {
     const row = document.querySelector('.transport-row:last-child')
@@ -164,7 +169,7 @@ const count = (page) => page.$$eval('.finger', (spans) => spans.length)
   })
   check('on a phone the buttons still fit on one line', !fits.overflow && fits.inside && fits.smallest >= 24 && fits.rows === 1, JSON.stringify(fits))
   check('on a phone the numbers are drawn', (await count(page)) > 1500)
-  await page.tap('button[title="Fretboard"]')
+  await press(page, 'button[title="Fretboard"]')
   await page.waitForTimeout(500)
   await shot(page, 'fingering-phone.png')
   // Sideways

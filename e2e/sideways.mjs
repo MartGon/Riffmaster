@@ -2,6 +2,11 @@
 // of the way while playing. Needs the dev server on port 5199. `node sideways.mjs`
 import { chromium } from 'playwright-core'
 
+// On a small screen some controls are in the More menu.
+const press = async (page, selector) => {
+  if ((await page.$('.more > .toggle')) && (await page.$(`.more-menu ${selector}`)) && !(await page.$('.more-menu:not([hidden])'))) await page.click('.more > .toggle')
+  await page.click(selector)
+}
 const results = []
 const check = (name, ok, extra = '') => {
   results.push(ok)
@@ -79,7 +84,7 @@ check('the pause button pauses and brings the controls back', paused.transport !
 const scrollY = () => page.$eval('.viewport', (e) => ({ overflow: getComputedStyle(e).overflowY, scrollable: e.scrollHeight > e.clientHeight }))
 const plain = await scrollY()
 check('sideways, the tab does not scroll up and down', plain.overflow === 'hidden', JSON.stringify(plain))
-await page.tap('button[title="Notation"]')
+await press(page, 'button[title="Notation"]')
 await page.waitForTimeout(2500)
 // The tempo and markers above may be cut off, but the staves must fit.
 const withNotation = await scrollY()
@@ -90,7 +95,7 @@ const short = await scrollY()
 check('staves taller than the screen can still scroll up and down', short.overflow === 'auto' && short.scrollable, JSON.stringify(short))
 await page.setViewportSize({ width: 844, height: 390 })
 await page.waitForTimeout(800)
-await page.tap('button[title="Notation"]')
+await press(page, 'button[title="Notation"]')
 await page.waitForTimeout(2500)
 check('back to tab only, up-and-down scrolling goes away again', (await scrollY()).overflow === 'hidden')
 

@@ -1306,6 +1306,10 @@ select {
   gap: 10px 22px;
 }
 
+.tuner-close {
+  margin-left: auto;
+}
+
 .tuner-note {
   display: flex;
   flex-direction: column;
@@ -1706,8 +1710,27 @@ input[type='range'] {
     box-shadow: 4px 0 18px rgb(0 0 0 / 0.25);
   }
 
-  .toggle-label {
-    display: none;
+  /* Under the icon where there is room. */
+  .toggle-main .toggle-label {
+    display: inline;
+  }
+
+  .compact {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    flex: 1;
+    max-width: 480px;
+  }
+
+  .compact > .toggle,
+  .more > .toggle {
+    flex-direction: column;
+    justify-content: center;
+    gap: 1px;
+    width: 100%;
+    font-size: 0.7rem;
+    line-height: 1.25;
   }
 
   .tempo input {
@@ -1729,21 +1752,70 @@ input[type='range'] {
   }
 }
 
-/* Phones: the row of toggles has to fit up to eleven buttons on one line. */
+/* The menu of controls a small screen has no room for, above its button. */
+.more {
+  position: relative;
+}
+
+.more > .toggle {
+  position: relative;
+}
+
+.more-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 15;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 0.25);
+}
+
+.more-menu[hidden] {
+  display: none;
+}
+
+.more-menu > .toggle {
+  min-height: 42px;
+}
+
+/* How many of the controls inside are on. */
+.more-on {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+
+/* Phones. */
 @media (max-width: 480px) {
-  .transport .toggle {
-    padding: 6px 4px;
+  .transport {
+    gap: 4px;
+    padding: 6px 14px 8px;
+  }
+
+  .compact > .toggle,
+  .more > .toggle {
+    padding: 5px 2px;
   }
 
   .transport-row .group {
-    gap: 3px;
-  }
-
-  /* No room for dividers: the eleven buttons only just fit. */
-  .toggle-group + .toggle-group {
-    margin-left: 0;
-    padding-left: 0;
-    border-left: none;
+    gap: 4px;
   }
 
   /* The settings stack. */
@@ -1790,8 +1862,8 @@ input[type='range'] {
 }
 
 @media (max-width: 380px) {
-  .transport .toggle {
-    padding: 5px 3px;
+  .toggle-main .toggle-label {
+    display: none;
   }
 
   .tempo input {
@@ -1813,12 +1885,9 @@ input[type='range'] {
     padding: 6px 5px;
   }
 
-  .transport .toggle {
-    padding: 5px 2px;
-  }
-
-  .transport-row .group {
-    gap: 2px;
+  .compact > .toggle,
+  .more > .toggle {
+    font-size: 0.64rem;
   }
 }
 
@@ -2545,23 +2614,6 @@ kbd {
   color: var(--grade-off);
 }
 
-.sidebar-pedal {
-  display: none;
-  margin: 0 6px 12px 10px;
-  font-size: 0.85rem;
-}
-
-/* Phones, upright or sideways: the foot pedal moves from the crowded controls to the sidebar. */
-@media (max-width: 480px), (max-height: 500px) {
-  .pedal-toggle {
-    display: none;
-  }
-
-  .sidebar-pedal {
-    display: inline-flex;
-  }
-}
-
 .volume-value {
   min-width: 3.2em;
   text-align: right;
@@ -2614,12 +2666,23 @@ kbd {
     min-width: 0;
   }
 
-  .transport .toggle {
-    padding: 5px;
+  .transport-row .toggle {
+    padding: 4px 6px;
+  }
+
+  .compact > .toggle,
+  .more > .toggle {
+    padding: 2px 6px;
   }
 
   .transport-row .group {
     gap: 3px;
+  }
+
+  .compact {
+    grid-template-columns: repeat(5, auto);
+    gap: 3px;
+    max-width: none;
   }
 
   .toggles {
@@ -2690,6 +2753,30 @@ kbd {
   .score-wrap {
     flex-shrink: 0;
     margin-block: auto;
+  }
+}
+
+/* A small phone sideways: everything still on one line. */
+@media (max-height: 500px) and (max-width: 760px) {
+  .toggle-main .toggle-label,
+  .tempo-percent {
+    display: none;
+  }
+
+  .transport {
+    gap: 4px 8px;
+  }
+
+  .seek {
+    flex-basis: 110px;
+    min-width: 110px;
+    gap: 6px;
+  }
+
+  .compact > .toggle,
+  .more > .toggle {
+    padding: 2px 4px;
+    font-size: 0.64rem;
   }
 }
 

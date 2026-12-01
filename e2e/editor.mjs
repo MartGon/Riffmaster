@@ -10,6 +10,11 @@ const check = (name, ok, extra = '') => {
 
 const sample = new URL('../samples/californication.gp', import.meta.url).pathname
 
+// On a small screen some controls are in the More menu.
+const press = async (page, selector) => {
+  if ((await page.$('.more > .toggle')) && (await page.$(`.more-menu ${selector}`)) && !(await page.$('.more-menu:not([hidden])'))) await page.click('.more > .toggle')
+  await page.click(selector)
+}
 async function launch({ viewport = { width: 1280, height: 800 }, mobile = false } = {}) {
   const browser = await chromium.launch({ executablePath: '/usr/bin/brave-browser', headless: true })
   const context = await browser.newContext({ viewport, hasTouch: mobile, isMobile: mobile })
@@ -57,7 +62,7 @@ async function song() {
   await settle(page, 1500)
   const tempoBefore = await page.$eval('input[aria-label="Tempo"]', (e) => e.value)
 
-  await page.click('button[title="Edit"]')
+  await press(page, 'button[title="Edit"]')
   await page.waitForSelector('.editor')
   await settle(page)
   check('the editor opens with a cursor on the tab', (await page.$('.edit-layer:not([hidden]) .edit-cursor')) !== null)
@@ -136,7 +141,7 @@ async function song() {
   check('the cursor box sits on the note', Math.abs(cursorAt.x - target.x) < 4 && Math.abs(cursorAt.y - target.y) < 4, `${Math.round(cursorAt.x - target.x)}, ${Math.round(cursorAt.y - target.y)} px off`)
 
   // With notation shown, the cursor stays on the tab staff.
-  await page.click('button[title="Notation"]')
+  await press(page, 'button[title="Notation"]')
   await settle(page, 1500)
   const withNotation = await page.evaluate(() => {
     const api = window.__riffmaster.api()
@@ -151,7 +156,7 @@ async function song() {
     return r.top + r.height / 2
   })
   check('with notation shown the cursor is on the tab staff', withNotation.places === 2 && Math.abs(cursorY - withNotation.y) < 4, `${withNotation.places} staves, ${Math.round(cursorY - withNotation.y)} px off`)
-  await page.click('button[title="Notation"]')
+  await press(page, 'button[title="Notation"]')
   await settle(page, 1500)
 
   // Copy a bar and paste it over the next one.
@@ -191,7 +196,7 @@ async function song() {
   await settle(page, 1500)
   check('a saved edit is there after reloading', (await barNotes(page, 3)) === savedBar)
   const rememberedTrack = await page.$eval('.track.active .track-title', (e) => e.textContent).catch(() => '?')
-  await page.click('button[title="Edit"]')
+  await press(page, 'button[title="Edit"]')
   await page.waitForSelector('.editor')
   await page.click('.editor-actions button:has-text("More")')
   await page.click('.menu-items button:has-text("Restore the original file")')
@@ -218,7 +223,7 @@ async function song() {
   await settle(page, 1500)
   await page.click('.track:last-child .track-name')
   await settle(page, 1500)
-  await page.click('button[title="Edit"]')
+  await press(page, 'button[title="Edit"]')
   await page.waitForSelector('.editor')
   check('a drum track explains it cannot be edited', /no tablature/.test(await status(page)))
 
@@ -296,7 +301,7 @@ async function newTab() {
   await page.waitForSelector('.tracks .track', { timeout: 30000 })
   await settle(page, 1200)
   check('the saved tab reopens with both tracks', (await page.$$eval('.tracks .track', (els) => els.length)) === 2)
-  await page.click('button[title="Edit"]')
+  await press(page, 'button[title="Edit"]')
   await page.click('.editor-actions button:has-text("More")')
   await page.click('.menu-items button:has-text("Download")')
   const file = await download
@@ -311,7 +316,7 @@ async function phone() {
   await page.click('.tracks-toggle')
   await page.click('.track:nth-child(5) .track-name')
   await settle(page, 1500)
-  await page.click('button[title="Edit"]')
+  await press(page, 'button[title="Edit"]')
   await page.waitForSelector('.editor')
   await settle(page)
   check('phone: the number pad shows on a touch screen', (await page.$('.keypad')) !== null)

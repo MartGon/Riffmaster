@@ -1,16 +1,18 @@
 import { IN_TUNE_CENTS, noteName, pitchClassName } from '../tuner/tuning'
+import { Icon } from './Icon'
 import type { TunerState } from '../tuner/useTuner'
 
 interface Props {
   state: TunerState
   /** Open-string pitches of the shown track, highest string first. */
   tuning: number[]
+  onClose: () => void
 }
 
 /** Furthest the needle travels to either side, in cents. */
 const RANGE = 50
 
-export function TunerPanel({ state, tuning }: Props) {
+export function TunerPanel({ state, tuning, onClose }: Props) {
   const reading = state.reading
   const cents = reading ? Math.round(reading.cents) : 0
   const inTune = reading !== null && Math.abs(reading.cents) <= IN_TUNE_CENTS
@@ -72,6 +74,9 @@ export function TunerPanel({ state, tuning }: Props) {
               ))}
           </ol>
         )}
+        <button type="button" className="icon-button tuner-close" aria-label="Close the tuner" title="Close" onClick={onClose}>
+          <Icon name="close" />
+        </button>
       </div>
     </section>
   )

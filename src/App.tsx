@@ -1108,13 +1108,6 @@ export default function App() {
             />
           )}
           {ready && (
-            // Phones have no room for it among the controls under the tab.
-            <button type="button" className="toggle sidebar-pedal" disabled={practiceBusy} onClick={() => setPedalOpen(true)}>
-              <Icon name="pedal" />
-              Foot pedal
-            </button>
-          )}
-          {ready && (
             <TrackList
               tracks={state.tracks}
               activeTrack={state.activeTrack}
@@ -1225,7 +1218,7 @@ export default function App() {
       )}
 
       {ready && tuner.state.open && (
-        <TunerPanel state={tuner.state} tuning={guitarTuning} />
+        <TunerPanel state={tuner.state} tuning={guitarTuning} onClose={tuner.actions.close} />
       )}
 
       {ready && planStep && (
@@ -1317,6 +1310,7 @@ export default function App() {
           onToggleEditor={toggleEditor}
           onPedal={() => setPedalOpen(true)}
           picking={picking}
+          narrow={narrow}
         />
       )}
 

@@ -40,6 +40,11 @@ async function openApp({ wav = null, viewport = { width: 1280, height: 800 } } =
   return { browser, page, errors }
 }
 
+// On a small screen some controls are in the More menu.
+const press = async (page, selector) => {
+  if ((await page.$('.more > .toggle')) && (await page.$(`.more-menu ${selector}`)) && !(await page.$('.more-menu:not([hidden])'))) await page.click('.more > .toggle')
+  await page.click(selector)
+}
 const position = (page) => page.$eval('input[aria-label="Position"]', (e) => Number(e.value))
 
 async function ui(label, viewport) {
@@ -71,7 +76,7 @@ async function ui(label, viewport) {
   check(`${label}: the selection can be cleared`, (await page.$('button[title="Clear selection"]')) !== null)
 
   // Fretboard
-  await page.click('button[title="Fretboard"]')
+  await press(page, 'button[title="Fretboard"]')
   await page.waitForSelector('.fretboard svg')
   const neck = await page.$eval('.fretboard svg', (e) => ({ width: e.getBoundingClientRect().width, strings: e.querySelectorAll('.neck-string').length, frets: e.querySelectorAll('.neck-fret').length }))
   check(`${label}: the fretboard has the track's strings`, neck.strings === 6 && neck.frets >= 12, JSON.stringify(neck))
@@ -151,9 +156,9 @@ async function ui(label, viewport) {
   await page.waitForTimeout(800)
   const stale = await page.evaluate(() => window.__riffmaster.range())
   check(`${label}: the selection is dropped when the song is reopened`, stale === null && (await page.$('button[title="Clear selection"]')) === null, JSON.stringify(stale))
-  await page.click('button[title="Notation"]')
+  await press(page, 'button[title="Notation"]')
   await page.waitForTimeout(1500)
-  await page.click('button[title="Notation"]')
+  await press(page, 'button[title="Notation"]')
   await page.waitForTimeout(1000)
 
   await page.reload()
@@ -176,7 +181,7 @@ async function tuner() {
   const { browser, page, errors } = await openApp({ wav })
   await page.click('button[title="Practice"]')
   await page.waitForSelector('.practice-ways')
-  await page.click('button[title="Tuner"]')
+  await press(page, 'button[title="Tuner"]')
   const opened = Date.now()
   await page.waitForSelector('.tuner')
   check('tuner: opening it closes practice', (await page.$('.practice:not(.tuner)')) === null)
@@ -198,7 +203,7 @@ async function tuner() {
   check('tuner: names a note that is no open string', far.note === 'C♯5' && far.string === null && Math.abs(parseInt(far.cents) - 30) <= 5, JSON.stringify(far))
   const silent = await at(28.5)
   check('tuner: clears when the sound stops', silent.note === '–', JSON.stringify(silent))
-  await page.click('button[title="Tuner"]')
+  await press(page, 'button[title="Tuner"]')
   check('tuner: closes', (await page.$('.tuner')) === null)
   check('tuner: no console errors', errors.length === 0, errors.slice(0, 3).join(' | ').slice(0, 300))
   await browser.close()
@@ -304,11 +309,11 @@ async function trainer() {
   check('trainer: stopping between rounds works', /Start speed trainer/.test(await page.getAttribute('.play', 'aria-label')) && (await page.$('.practice-live')) === null)
   // The failed round's results are showing. With notation on, each note is marked on both staves.
   const tabOnly = (await page.$$('.marks .mark')).length
-  await page.click('button[title="Notation"]')
+  await press(page, 'button[title="Notation"]')
   await page.waitForTimeout(2000)
   const both = (await page.$$('.marks .mark')).length
   await page.screenshot({ path: `${out}features-marks-notation.png` })
-  await page.click('button[title="Notation"]')
+  await press(page, 'button[title="Notation"]')
   await page.waitForTimeout(2000)
   const back = (await page.$$('.marks .mark')).length
   check('practice: with notation shown, notes are marked on both staves', tabOnly === single.length && both === 2 * tabOnly && back === tabOnly, `${tabOnly} → ${both} → ${back}`)
