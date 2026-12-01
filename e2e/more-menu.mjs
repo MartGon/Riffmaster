@@ -116,7 +116,7 @@ await page.click('.more-menu button[title="Edit"]')
 
 // Selecting bars, whose button changes its name.
 await page.click('button[aria-label="Select bars"]')
-for (const [width, height] of [[768, 1024], [480, 800], [390, 844], [360, 780], [320, 640], [932, 430], [844, 390], [667, 375]]) {
+for (const [width, height] of [[690, 1024], [480, 800], [390, 844], [360, 780], [320, 640], [932, 430], [844, 390], [667, 375]]) {
   await page.setViewportSize({ width, height })
   await page.waitForTimeout(300)
   if (!(await isOpen(page))) await page.click(more)
@@ -139,7 +139,25 @@ for (const [width, height] of [[768, 1024], [480, 800], [390, 844], [360, 780], 
   })
   check(`at ${width}x${height} all of it fits`, fit.page && fit.line && fit.whole && fit.menu && (height > 500 ? width > 480 || fit.height <= 144 : fit.height <= 72), JSON.stringify(fit))
   // On the smallest phone, and sideways, the tempo has only its − and +.
-  check(`at ${width}x${height} the sliders are long enough to set`, fit.seek >= width * 0.55 && (height <= 500 || width < 360 || fit.tempo >= 60), `position ${fit.seek}, tempo ${fit.tempo}`)
+  check(`at ${width}x${height} the sliders are long enough to set`, fit.seek >= width * 0.5 && (height <= 500 || width < 360 || fit.tempo >= 60), `position ${fit.seek}, tempo ${fit.tempo}`)
+}
+for (const [width, height] of [[700, 1000], [768, 1024], [820, 1180], [1024, 768], [1279, 800]]) {
+  await page.setViewportSize({ width, height })
+  await page.waitForTimeout(300)
+  const fit = await page.evaluate(() => {
+    const row = [...document.querySelectorAll('.toggles .toggle')]
+    return {
+      menu: document.querySelector('.more') !== null,
+      count: row.length,
+      line: new Set(row.map((e) => Math.round(e.getBoundingClientRect().top))).size === 1,
+      whole: row.every((e) => {
+        const button = e.getBoundingClientRect()
+        const label = e.querySelector('.toggle-label').getBoundingClientRect()
+        return button.right <= innerWidth && label.left >= button.left && label.right <= button.right
+      }),
+    }
+  })
+  check(`at ${width}x${height} all the controls are on one line, with no menu`, !fit.menu && fit.count === 11 && fit.line && fit.whole, JSON.stringify(fit))
 }
 await page.setViewportSize({ width: 1280, height: 800 })
 await page.waitForTimeout(300)

@@ -27,7 +27,7 @@ or give another address in `APP_URL`. Those that need the built app look for it 
 | `player.mjs` | Opening a file, playback, tempo, tracks, loop selection, toggles, at desktop and phone size |
 | `library.mjs` | Saved songs, remembered settings, offline use, removing songs |
 | `practice-button.mjs` | What Play does: the song, or with Practice on a take, the speed trainer or wait mode; Space does the same; settings hidden, one line at every width, no microphone. Fake microphone, dev server on 5199; needs no tab file |
-| `more-menu.mjs` | The controls on a small screen: five with their names and the rest in the More menu, with mouse and keyboard, at every phone size. Dev server on 5199; needs no tab file |
+| `more-menu.mjs` | The controls on a small screen: five with their names and the rest in the More menu, with mouse and keyboard, at every phone size; all of them on one line on a tablet. Dev server on 5199; needs no tab file |
 | `sidebar.mjs` | The sidebar: sound and tuning folded with what differs said, sections one line each, the Tracks heading pinned and jumping to the list. Dev server on 5199; needs the sample tab |
 | `practice-sideways.mjs` | A practice take with the phone sideways: the bars and the practice panel step aside, a floating Stop and the live count replace them, and Stop brings everything back; held upright the panel stays. Fake microphone; needs the sample tab |
 | `wakelock.mjs` | The screen stays on while a song is open: a wake lock is held in the player, asked for again after the page was in the background, and let go in the library. Uses a file fetched by `formats.mjs` |

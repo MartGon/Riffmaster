@@ -56,8 +56,11 @@ interface Props {
   onPedal: () => void
   /** Choosing bars by tapping: null when off, else the first bar tapped so far. */
   picking: { first: number | null } | null
-  /** A small screen: some of the controls move into a menu. */
-  narrow: boolean
+  /**
+   * How the controls are shown: with their names beside the icons, with them
+   * under the icons, or the latter with some of the controls in a menu.
+   */
+  controls: 'full' | 'compact' | 'menu'
 }
 
 export function Transport({
@@ -78,8 +81,9 @@ export function Transport({
   onToggleEditor,
   onPedal,
   picking,
-  narrow,
+  controls,
 }: Props) {
+  const compact = controls !== 'full'
   const ready = state.status === 'ready'
   // Tracks without strings (drums, voices, piano) have no tab, so they are only ever shown in notation.
   const active = state.tracks.find((track) => track.index === state.activeTrack)
@@ -95,14 +99,14 @@ export function Transport({
     <button
       type="button"
       className="toggle"
-      aria-pressed={narrow ? undefined : true}
-      aria-label={narrow ? 'Cancel selecting bars' : undefined}
+      aria-pressed={compact ? undefined : true}
+      aria-label={compact ? 'Cancel selecting bars' : undefined}
       title="Stop selecting bars"
       disabled={practiceBusy}
       onClick={actions.cancelPicking}
     >
       <Icon name="select" />
-      <span className="toggle-label">{narrow ? 'Cancel' : 'Selecting…'}</span>
+      <span className="toggle-label">{compact ? 'Cancel' : 'Selecting…'}</span>
     </button>
   ) : state.hasLoopRange ? (
     <button
@@ -114,7 +118,7 @@ export function Transport({
       onClick={actions.clearLoopRange}
     >
       <Icon name="close" />
-      <span className="toggle-label">{narrow ? 'Clear' : 'Clear selection'}</span>
+      <span className="toggle-label">{compact ? 'Clear' : 'Clear selection'}</span>
     </button>
   ) : (
     <button
@@ -126,7 +130,7 @@ export function Transport({
       onClick={actions.startPicking}
     >
       <Icon name="select" />
-      <span className="toggle-label">{narrow ? 'Select' : 'Select bars'}</span>
+      <span className="toggle-label">{compact ? 'Select' : 'Select bars'}</span>
     </button>
   )
   const leadIn = (
@@ -166,7 +170,7 @@ export function Transport({
       <Toggle icon="tuner" label="Tuner" pressed={tunerOpen} disabled={!ready || practiceBusy} onChange={onToggleTuner} />
       <button type="button" className="toggle" title="Foot pedal" disabled={!ready || practiceBusy} onClick={onPedal}>
         <Icon name="pedal" />
-        <span className="toggle-label">{narrow ? 'Foot pedal' : 'Pedal'}</span>
+        <span className="toggle-label">{controls === 'menu' ? 'Foot pedal' : 'Pedal'}</span>
       </button>
       <Toggle icon="edit" label="Edit" pressed={editorOpen} disabled={!ready || practiceBusy} onChange={onToggleEditor} />
     </>
@@ -275,7 +279,7 @@ export function Transport({
 
       <div className="transport-row">
         <div className="group toggles">
-          {narrow ? (
+          {controls === 'menu' ? (
             <div className="toggle-group compact" role="group" aria-label="Playback">
               {loop}
               {select}
@@ -288,7 +292,7 @@ export function Transport({
               </MoreMenu>
             </div>
           ) : (
-            <>
+            <div className={compact ? 'compact compact-all' : 'full'}>
               <div className="toggle-group" role="group" aria-label="Playback">
                 {loop}
                 {select}
@@ -302,7 +306,7 @@ export function Transport({
               <div className="toggle-group" role="group" aria-label="Tools">
                 {tools}
               </div>
-            </>
+            </div>
           )}
         </div>
       </div>

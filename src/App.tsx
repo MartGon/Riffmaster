@@ -87,6 +87,9 @@ function isTyping(target: EventTarget | null): boolean {
 
 // Narrow screens, and phones held sideways, which are wide but short.
 const narrowScreen = '(max-width: 800px), (max-height: 500px)'
+/** Room for the controls in full, or else for all of them with their names under the icons. */
+const wideControls = '(min-width: 1280px) and (min-height: 501px)'
+const mediumControls = '(min-width: 700px) and (min-height: 501px)'
 
 /** Whether a media query currently matches, following changes. */
 function useMediaQuery(query: string): boolean {
@@ -267,6 +270,8 @@ export default function App() {
   )
   const [tracksOpen, setTracksOpen] = useState(false)
   const narrow = useMediaQuery(narrowScreen)
+  const roomForNames = useMediaQuery(wideControls)
+  const roomForAll = useMediaQuery(mediumControls)
   const sideways = useMediaQuery(SIDEWAYS)
   const inPlayer = songId !== null
   // The screen stays on while a song is open.
@@ -1365,7 +1370,7 @@ export default function App() {
           onToggleEditor={toggleEditor}
           onPedal={() => setPedalOpen(true)}
           picking={picking}
-          narrow={narrow}
+          controls={roomForNames ? 'full' : roomForAll ? 'compact' : 'menu'}
         />
       )}
 
