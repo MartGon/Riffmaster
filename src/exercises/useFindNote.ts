@@ -5,6 +5,7 @@ import { MicInput } from '../practice/micInput'
 import {
   bestKey,
   buildTargets,
+  cleanStrings,
   difficultyFactor,
   FindNoteGame,
   type FindNoteSettings,
@@ -103,7 +104,10 @@ export function useFindNote() {
 
   const changeSettings = useCallback((change: Partial<FindNoteSettings>) => {
     const best = mergeBest(storeRef.current.best, loadFindNote().best)
-    const next = { best, settings: { ...storeRef.current.settings, ...change } }
+    const settings = { ...storeRef.current.settings, ...change }
+    // A bass has no 1st and 2nd string of a guitar.
+    settings.strings = cleanStrings(settings.strings, settings.tuning)
+    const next = { best, settings }
     storeRef.current = next
     setStore(next)
     saveFindNote(next)

@@ -8,8 +8,10 @@ import {
   NOTE_CHOICES,
   type NoteChoice,
   noteLabel,
+  openName,
   ROUND_CHOICES,
   stringLabel,
+  toggleString,
   zoneLabel,
 } from '../exercises/findNote'
 import { useFindNote } from '../exercises/useFindNote'
@@ -120,6 +122,27 @@ export function FindNoteDialog({ onClose }: Props) {
                 ))}
               </select>
             </label>
+          </div>
+          <div className="field find-note-strings" role="group" aria-labelledby={`${id}-strings`}>
+            <span id={`${id}-strings`}>Strings to ask for</span>
+            <div>
+              <button type="button" className="toggle" aria-pressed={settings.strings.length === 0} onClick={() => changeSettings({ strings: [] })}>
+                All
+              </button>
+              {open.map((midi, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  className="toggle"
+                  aria-pressed={settings.strings.includes(index)}
+                  aria-label={stringLabel(open, index)}
+                  title={stringLabel(open, index)}
+                  onClick={() => changeSettings({ strings: toggleString(settings, index) })}
+                >
+                  <small>{open.length - index}</small> {openName(midi)}
+                </button>
+              ))}
+            </div>
           </div>
           <p className="find-note-meta">
             Difficulty ×{difficultyFactor(settings).toFixed(2)}

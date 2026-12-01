@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   bestKey,
   buildTargets,
+  cleanStrings,
   DEFAULT_SETTINGS,
   difficultyFactor,
   FindNoteGame,
@@ -15,6 +16,7 @@ import {
   speedShare,
   stringLabel,
   summarize,
+  toggleString,
   zoneLabel,
 } from './findNote'
 
@@ -63,6 +65,41 @@ describe('find the note: the notes', () => {
     expect(targets).toHaveLength(30)
   })
 
+  it('keeps to the chosen strings, even a single one with few notes', () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const two = buildTargets({ ...DEFAULT_SETTINGS, strings: [0, 1], rounds: 30 }, seeded(seed))
+      expect(new Set(two.map((item) => item.string))).toEqual(new Set([0, 1]))
+      for (const tuning of GAME_TUNINGS) {
+        for (let string = 0; string < tuning.open.length; string++) {
+          const one = buildTargets({ ...DEFAULT_SETTINGS, tuning: tuning.id, neck: 'first', strings: [string], rounds: 30 }, seeded(seed))
+          expect(one).toHaveLength(30)
+          expect(one.every((item) => item.string === string)).toBe(true)
+          for (let i = 1; i < one.length; i++) expect(one[i].midi).not.toBe(one[i - 1].midi)
+        }
+      }
+    }
+  })
+
+  it('chooses strings one by one, and all of them when none or every one is left', () => {
+    const settings = { ...DEFAULT_SETTINGS }
+    const press = (index: number) => (settings.strings = toggleString(settings, index))
+    expect(press(1)).toEqual([1])
+    expect(press(0)).toEqual([0, 1])
+    press(0)
+    expect(press(1)).toEqual([])
+    for (let index = 0; index < 5; index++) press(index)
+    expect(settings.strings).toEqual([0, 1, 2, 3, 4])
+    expect(press(5)).toEqual([])
+  })
+
+  it('drops the strings another tuning does not have', () => {
+    expect(cleanStrings([0, 4, 5], 'bass')).toEqual([0])
+    expect(cleanStrings([4, 5], 'bass')).toEqual([])
+    expect(cleanStrings([0, 1, 2, 3], 'bass')).toEqual([])
+    expect(cleanStrings([3, 2, 2, 9, 'x', -1], 'standard')).toEqual([2, 3])
+    expect(cleanStrings('01', 'standard')).toEqual([])
+  })
+
   it('names strings as guitarists do', () => {
     const open = GAME_TUNINGS[0].open
     expect(stringLabel(open, 0)).toBe('6th string (low E)')
@@ -85,7 +122,10 @@ describe('find the note: the score', () => {
     expect(notePoints(1, 9, 0, 1)).toBe(25)
     expect(notePoints(1, 0, 3, 1)).toBe(130)
     expect(notePoints(1, 0, 40, 1)).toBe(150)
-    expect(difficultyFactor({ notes: 'all', neck: 'full' })).toBeGreaterThan(difficultyFactor({ notes: 'natural', neck: 'first' }))
+    const factor = (change: object) => difficultyFactor({ ...DEFAULT_SETTINGS, ...change })
+    expect(factor({ notes: 'all', neck: 'full' })).toBeGreaterThan(factor({ notes: 'natural', neck: 'first' }))
+    expect(factor({ strings: [0, 1] })).toBeLessThan(factor({ strings: [0, 1, 2] }))
+    expect(factor({ strings: [0, 1, 2, 3, 4] })).toBeLessThan(factor({}))
   })
 
   it('sums up a game', () => {
@@ -200,6 +240,22 @@ describe('find the note: what is remembered', () => {
     const settings = { ...DEFAULT_SETTINGS, notes: 'all' as const, rounds: 20 }
     saveFindNote({ settings, best: { [bestKey(settings)]: 900 } })
     expect(loadFindNote()).toEqual({ settings, best: { 'all-twelve-20': 900 } })
+  })
+
+  it('keeps the chosen strings, and their best scores apart', () => {
+    const settings = { ...DEFAULT_SETTINGS, strings: [0, 1] }
+    expect(bestKey(settings)).not.toBe(bestKey(DEFAULT_SETTINGS))
+    expect(bestKey(settings)).not.toBe(bestKey({ ...settings, strings: [1] }))
+    saveFindNote({ settings, best: {} })
+    expect(loadFindNote().settings).toEqual(settings)
+  })
+
+  it('keeps the settings and scores from before strings could be chosen', () => {
+    const { strings: _, ...older } = { ...DEFAULT_SETTINGS, notes: 'all' as const }
+    localStorage.setItem('riffmaster.findNote', JSON.stringify({ settings: older, best: { 'all-twelve-10': 700 } }))
+    const store = loadFindNote()
+    expect(store.settings).toEqual({ ...older, strings: [] })
+    expect(store.best[bestKey(store.settings)]).toBe(700)
   })
 
   it('keeps the higher score of two tabs', () => {

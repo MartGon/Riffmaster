@@ -6,6 +6,8 @@ export interface FindNoteSettings {
   neck: NeckChoice
   rounds: number
   tuning: string
+  /** The strings to ask for, as indexes into the tuning's open strings in order; empty for all of them. */
+  strings: number[]
 }
 
 export const NOTE_CHOICES: { id: NoteChoice; name: string; factor: number }[] = [
@@ -32,7 +34,7 @@ export const GAME_TUNINGS: { id: string; name: string; open: number[]; lastFret?
   { id: 'bass', name: 'Bass, 4 strings', open: [28, 33, 38, 43], lastFret: 20 },
 ]
 
-export const DEFAULT_SETTINGS: FindNoteSettings = { notes: 'natural', neck: 'twelve', rounds: 10, tuning: 'standard' }
+export const DEFAULT_SETTINGS: FindNoteSettings = { notes: 'natural', neck: 'twelve', rounds: 10, tuning: 'standard', strings: [] }
 
 /** How long each note may take, in seconds. */
 export const NOTE_LIMIT_SEC = 8
@@ -54,12 +56,30 @@ const NATURAL = new Set([0, 2, 4, 5, 7, 9, 11])
 const pitchClass = (midi: number) => ((midi % 12) + 12) % 12
 
 export const noteLabel = (midi: number) => NAMES[pitchClass(midi)]
+/** The name of an open string. */
+export const openName = (midi: number) => OPEN_NAMES[pitchClass(midi)]
+
+const tuningOf = (settings: Pick<FindNoteSettings, 'tuning'>) =>
+  GAME_TUNINGS.find((item) => item.id === settings.tuning) ?? GAME_TUNINGS[0]
+
+/** The strings to ask for that the tuning has, in order. All of them are written as none. */
+export function cleanStrings(strings: unknown, tuning: string): number[] {
+  const { open } = tuningOf({ tuning })
+  const kept = Array.isArray(strings) ? open.map((_, index) => index).filter((index) => strings.includes(index)) : []
+  return kept.length === open.length ? [] : kept
+}
+
+/** Adds a string to the ones asked for, or takes it away; the last one taken away brings all of them back. */
+export function toggleString(settings: FindNoteSettings, index: number): number[] {
+  const { strings } = settings
+  return cleanStrings(strings.includes(index) ? strings.filter((item) => item !== index) : [...strings, index], settings.tuning)
+}
 
 /** "6th string (low E)", counted the way guitarists do, from the highest. */
 export function stringLabel(open: number[], index: number): string {
   const number = open.length - index
   const suffix = number === 1 ? 'st' : number === 2 ? 'nd' : number === 3 ? 'rd' : 'th'
-  const name = OPEN_NAMES[pitchClass(open[index])]
+  const name = openName(open[index])
   const twin = open.some((midi, other) => other !== index && pitchClass(midi) === pitchClass(open[index]))
   const height = twin ? (index === 0 ? 'low ' : index === open.length - 1 ? 'high ' : '') : ''
   return `${number}${suffix} string (${height}${name})`
@@ -94,12 +114,14 @@ function shuffled<Item>(items: Item[], random: () => number): Item[] {
  * answer from the last one still ringing.
  */
 export function buildTargets(settings: FindNoteSettings, random: () => number = Math.random): FindNoteTarget[] {
-  const tuning = GAME_TUNINGS.find((item) => item.id === settings.tuning) ?? GAME_TUNINGS[0]
+  const tuning = tuningOf(settings)
   const open = tuning.open
+  const strings = cleanStrings(settings.strings, tuning.id)
   const neckEnd = (NECK_CHOICES.find((item) => item.id === settings.neck) ?? NECK_CHOICES[1]).lastFret
   const lastFret = Math.min(neckEnd, tuning.lastFret ?? neckEnd)
   const places: FindNoteTarget[] = []
   open.forEach((midi, string) => {
+    if (strings.length > 0 && !strings.includes(string)) return
     for (let fret = 1; fret <= lastFret; fret++) {
       if (settings.notes === 'all' || NATURAL.has(pitchClass(midi + fret))) places.push({ string, fret, midi: midi + fret })
     }
@@ -118,10 +140,13 @@ export function buildTargets(settings: FindNoteSettings, random: () => number = 
   return out
 }
 
-export function difficultyFactor(settings: Pick<FindNoteSettings, 'notes' | 'neck'>): number {
+export function difficultyFactor(settings: Pick<FindNoteSettings, 'notes' | 'neck' | 'tuning' | 'strings'>): number {
   const notes = NOTE_CHOICES.find((item) => item.id === settings.notes)?.factor ?? 1
   const neck = NECK_CHOICES.find((item) => item.id === settings.neck)?.factor ?? 1
-  return notes * neck
+  // One string is worth a little over half of all of them.
+  const { open } = tuningOf(settings)
+  const share = settings.strings.length > 0 ? settings.strings.length / open.length : 1
+  return notes * neck * (0.5 + 0.5 * share)
 }
 
 /** Full marks up to a second, then falling to a fifth at the time limit. */
@@ -284,12 +309,15 @@ export interface FindNoteStore {
   best: Record<string, number>
 }
 
-export const bestKey = (settings: FindNoteSettings) => `${settings.notes}-${settings.neck}-${settings.rounds}`
+/** Some of the strings have a best score of their own, so that an easier game does not compete with the whole neck. */
+export const bestKey = ({ notes, neck, rounds, strings }: FindNoteSettings) =>
+  `${notes}-${neck}-${rounds}${strings.length > 0 ? `-strings${strings.join('')}` : ''}`
 
 export function loadFindNote(): FindNoteStore {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<FindNoteStore> | null
     const saved: Partial<FindNoteSettings> = stored?.settings ?? {}
+    const tuning = GAME_TUNINGS.some((item) => item.id === saved.tuning) ? saved.tuning! : DEFAULT_SETTINGS.tuning
     const best: Record<string, number> = {}
     for (const [key, value] of Object.entries(stored?.best ?? {})) if (Number.isFinite(value) && value >= 0) best[key] = value
     return {
@@ -297,7 +325,8 @@ export function loadFindNote(): FindNoteStore {
         notes: NOTE_CHOICES.some((item) => item.id === saved.notes) ? saved.notes! : DEFAULT_SETTINGS.notes,
         neck: NECK_CHOICES.some((item) => item.id === saved.neck) ? saved.neck! : DEFAULT_SETTINGS.neck,
         rounds: ROUND_CHOICES.includes(saved.rounds ?? -1) ? saved.rounds! : DEFAULT_SETTINGS.rounds,
-        tuning: GAME_TUNINGS.some((item) => item.id === saved.tuning) ? saved.tuning! : DEFAULT_SETTINGS.tuning,
+        tuning,
+        strings: cleanStrings(saved.strings, tuning),
       },
       best,
     }

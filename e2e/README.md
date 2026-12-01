@@ -54,7 +54,7 @@ or give another address in `APP_URL`. Those that need the built app look for it 
 | `timing.mjs` | Timing habits: a performance late on every string change is reported, about the right size, in the result and the history. Dev server on 5199; needs the sample tab |
 | `wait.mjs` | Wait mode: the tab holds at each note until it is heard, names a wrong note, skips one the microphone misses, sums up, and adds nothing to the history. Dev server on 5199; needs the sample tab |
 | `pedal.mjs` | Foot pedal: page-turner keys play and stop, go back, reach the next section, start and stop a take, skip in wait mode; keys can be changed; typing, sliders and dialogs keep their keys. Dev server on 5199; needs the sample tab |
-| `findnote.mjs` | Find the note: prompts follow the played notes, a wrong note is named and costs points, time runs out, a score and best are kept. Dev server on 5199 |
+| `findnote.mjs` | Find the note: prompts follow the played notes, a wrong note is named and costs points, time runs out, a score and best are kept, only the chosen strings are asked for. Dev server on 5199 |
 | `capo.mjs` | Capo and single strings: the tab is re-fretted for the player's guitar, notes below the capo move strings, practice listens for the same notes, the tuner and fretboard follow, editing waits, and the choice is kept. Dev server on 5199 |
 | `progress.mjs` | Progress per song: how much of a song is learned in the library and the history, the practice streak and this week's minutes, from takes written into storage. Dev server on 5199 |
 | `lists.mjs` | Lists of songs: put songs on a list, reorder them, play them through with Next and Previous, rename and delete the list; kept after a reload. Dev server on 5199 |

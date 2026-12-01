@@ -2490,6 +2490,30 @@ input[type='range'] {
   width: min(520px, calc(100vw - 32px));
 }
 
+.find-note-strings > div {
+  display: flex;
+  gap: 4px;
+}
+
+.find-note-strings .toggle {
+  flex: 1 1 0;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 2px;
+}
+
+/* The number of the string. */
+.find-note-strings .toggle small {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.find-note-strings .toggle[aria-pressed='true'] small {
+  color: inherit;
+}
+
 .find-note-meta {
   margin: 0;
   font-size: 0.9rem;
