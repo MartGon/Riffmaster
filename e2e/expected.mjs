@@ -18,7 +18,7 @@ for (let i = 0; i < tracks.length; i++) {
   const first = notes[0]
   console.log(`${i} ${tracks[i].padEnd(42)} beats ${String(notes.length).padStart(4)}  single ${String(single).padStart(4)}  first at ${first ? (first.timeMs / 1000).toFixed(2) : '-'}s  last at ${notes.length ? (notes.at(-1).timeMs / 1000).toFixed(1) : '-'}s`)
 }
-fs.writeFileSync('expected.json', JSON.stringify(all))
+fs.writeFileSync(new URL('expected.json', import.meta.url), JSON.stringify(all))
 const end = await page.$eval('.seek .time:last-child', (e) => e.textContent)
 console.log('song length shown:', end)
 // time map check: seek to a few places and compare tick -> time with the player's own clock

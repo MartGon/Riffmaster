@@ -1,7 +1,8 @@
-import { effectiveTempo, formatTime, MAX_SPEED, MIN_SPEED, SPEED_STEP } from '../lib/format'
+import { effectiveTempo, MAX_SPEED, MIN_SPEED, SPEED_STEP } from '../lib/format'
 import type { PlayerActions, PlayerState } from '../player/usePlayer'
 import { Icon, type IconName } from './Icon'
 import { MoreMenu } from './MoreMenu'
+import { Seek } from './Seek'
 
 function Toggle(props: {
   icon: IconName
@@ -61,6 +62,8 @@ interface Props {
    * under the icons, or the latter with some of the controls in a menu.
    */
   controls: 'full' | 'compact' | 'menu'
+  /** The position is shown elsewhere, as there is no room for it here. */
+  seekAbove: boolean
 }
 
 export function Transport({
@@ -82,6 +85,7 @@ export function Transport({
   onPedal,
   picking,
   controls,
+  seekAbove,
 }: Props) {
   const compact = controls !== 'full'
   const ready = state.status === 'ready'
@@ -217,19 +221,7 @@ export function Transport({
           />
         </div>
 
-        <div className="seek">
-          <span className="time">{formatTime(state.currentTime)}</span>
-          <input
-            type="range"
-            aria-label="Position"
-            min={0}
-            max={Math.max(1, state.endTick)}
-            value={Math.min(state.currentTick, Math.max(1, state.endTick))}
-            disabled={!playable || state.endTick <= 0}
-            onChange={(event) => actions.seek(Number(event.target.value))}
-          />
-          <span className="time">{formatTime(state.endTime)}</span>
-        </div>
+        {!seekAbove && <Seek state={state} actions={actions} practiceBusy={practiceBusy} />}
 
         <div className="group tempo">
           <button

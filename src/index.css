@@ -191,7 +191,7 @@ button:disabled {
 }
 
 /* Under the title where there is no room beside it. */
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) {
   .song {
     flex-direction: column;
     align-items: stretch;
@@ -893,7 +893,7 @@ button:disabled {
 }
 
 /* On a phone the title needs the room: just "2/5". */
-@media (max-width: 480px) {
+@media (max-width: 480px), (max-height: 500px) {
   /* Still read out: "2/5" is not. */
   .playlist-name,
   .playlist-long {
@@ -1852,13 +1852,24 @@ input[type='range'] {
   stroke: var(--accent);
 }
 
-/* On a phone, either way up, the position has a line of its own above the buttons. */
-@media (max-width: 480px), (max-height: 500px) {
+/* On a phone held upright, the position has a line of its own above the buttons. */
+@media (max-width: 480px) and (min-height: 501px) {
   .seek {
     order: -1;
     flex: 1 1 100%;
     min-width: 0;
   }
+}
+
+/* Held sideways, it is in the top bar beside the title. */
+.topbar .seek {
+  flex: 1 1 200px;
+  min-width: 250px;
+}
+
+.topbar:has(.seek) .song {
+  flex: 0 1 auto;
+  max-width: 45%;
 }
 
 /* Easier to take hold of with a finger. */
@@ -2900,17 +2911,14 @@ kbd {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 12px;
-    padding: 0 10px 4px;
+    gap: 4px 12px;
+    padding: 4px 10px;
   }
 
   .transport-row {
     display: contents;
   }
 
-  .seek input {
-    height: 24px;
-  }
 
   .play {
     width: 34px;

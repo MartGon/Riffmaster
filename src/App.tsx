@@ -22,6 +22,7 @@ import { PlanBar } from './components/PlanBar'
 import { PlanCard } from './components/PlanCard'
 import { PracticePanel } from './components/PracticePanel'
 import { SectionList } from './components/SectionList'
+import { Seek } from './components/Seek'
 import { SyncButton } from './components/SyncButton'
 import { ThemeToggle } from './components/ThemeToggle'
 import { TrackList } from './components/TrackList'
@@ -87,6 +88,7 @@ function isTyping(target: EventTarget | null): boolean {
 
 // Narrow screens, and phones held sideways, which are wide but short.
 const narrowScreen = '(max-width: 800px), (max-height: 500px)'
+const shortScreen = '(max-height: 500px)'
 /** Room for the controls in full, or else for all of them with their names under the icons. */
 const wideControls = '(min-width: 1280px) and (min-height: 501px)'
 const mediumControls = '(min-width: 700px) and (min-height: 501px)'
@@ -272,6 +274,8 @@ export default function App() {
   const narrow = useMediaQuery(narrowScreen)
   const roomForNames = useMediaQuery(wideControls)
   const roomForAll = useMediaQuery(mediumControls)
+  /** A phone held sideways has room for the position in the top bar only. */
+  const seekAbove = useMediaQuery(shortScreen)
   const sideways = useMediaQuery(SIDEWAYS)
   const inPlayer = songId !== null
   // The screen stays on while a song is open.
@@ -998,6 +1002,7 @@ export default function App() {
             </>
           )}
         </div>
+        {ready && seekAbove && <Seek state={state} actions={actions} practiceBusy={practiceBusy} />}
         {inPlayer && playlist && playlistAt >= 0 && (
           <nav className="playlist" aria-label={`Playing through ${playlist.name}`}>
             <button
@@ -1370,6 +1375,7 @@ export default function App() {
           onToggleEditor={toggleEditor}
           onPedal={() => setPedalOpen(true)}
           picking={picking}
+          seekAbove={seekAbove}
           controls={roomForNames ? 'full' : roomForAll ? 'compact' : 'menu'}
         />
       )}

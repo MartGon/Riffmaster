@@ -137,9 +137,9 @@ for (const [width, height] of [[690, 1024], [480, 800], [390, 844], [360, 780], 
       tempo: Math.round(document.querySelector('input[aria-label="Tempo"]').getBoundingClientRect().width),
     }
   })
-  check(`at ${width}x${height} all of it fits`, fit.page && fit.line && fit.whole && fit.menu && (height > 500 ? width > 480 || fit.height <= 144 : fit.height <= 72), JSON.stringify(fit))
+  check(`at ${width}x${height} all of it fits`, fit.page && fit.line && fit.whole && fit.menu && (height > 500 ? width > 480 || fit.height <= 144 : fit.height <= 48), JSON.stringify(fit))
   // On the smallest phone, and sideways, the tempo has only its − and +.
-  check(`at ${width}x${height} the sliders are long enough to set`, fit.seek >= width * 0.5 && (height <= 500 || width < 360 || fit.tempo >= 60), `position ${fit.seek}, tempo ${fit.tempo}`)
+  check(`at ${width}x${height} the sliders are long enough to set`, fit.seek >= (height > 500 ? width * 0.5 : 140) && (height <= 500 || width < 360 || fit.tempo >= 60), `position ${fit.seek}, tempo ${fit.tempo}`)
 }
 for (const [width, height] of [[700, 1000], [768, 1024], [820, 1180], [1024, 768], [1279, 800]]) {
   await page.setViewportSize({ width, height })
