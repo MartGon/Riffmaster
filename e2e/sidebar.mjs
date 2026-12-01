@@ -31,6 +31,7 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 390, 844
   await page.setInputFiles('input[type=file]', new URL('../samples/californication.gp', import.meta.url).pathname)
   await ready(page)
   await page.waitForTimeout(500)
+  check(`${label}: the title and the artist are whole`, await page.$$eval('.song > *', (all) => all.length === 2 && all.every((e) => e.scrollWidth <= Math.ceil(e.getBoundingClientRect().width))))
   if (label === 'phone') await page.click('.tracks-toggle')
   await page.waitForTimeout(300)
   check(`${label}: sound and tuning are folded, with nothing to say`, !(await page.isVisible('.tuning-picker')) && (await said(page)) === 'Sound and tuning')

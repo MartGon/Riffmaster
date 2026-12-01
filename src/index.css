@@ -190,6 +190,24 @@ button:disabled {
   text-overflow: ellipsis;
 }
 
+/* Under the title where there is no room beside it. */
+@media (max-width: 600px) {
+  .song {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    line-height: 1.25;
+  }
+
+  .song-title {
+    font-size: 1rem;
+  }
+
+  .song-artist {
+    font-size: 0.8rem;
+  }
+}
+
 .body {
   flex: 1;
   min-height: 0;
@@ -895,13 +913,9 @@ button:disabled {
     width: 30px;
   }
 
-  /* Playing through a list, the title keeps what room there is. */
-  .topbar:has(.playlist) {
+  /* The title keeps what room there is. */
+  .topbar {
     gap: 6px;
-  }
-
-  .topbar:has(.playlist) .song-artist {
-    display: none;
   }
 }
 
