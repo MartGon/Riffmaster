@@ -35,7 +35,7 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 390, 844
   await page.waitForTimeout(300)
   check(`${label}: sound and tuning are folded, with nothing to say`, !(await page.isVisible('.tuning-picker')) && (await said(page)) === 'Sound and tuning')
   check(`${label}: the sections come first`, await inView(page, '.section:nth-child(10)'))
-  check(`${label}: the Tracks heading is in sight, naming the track`, (await inView(page, '.sidebar-head')) && /Guitar Solo/.test(await page.textContent('.sidebar-now')))
+  check(`${label}: the Tracks heading is in sight, naming the track`, (await inView(page, '.sidebar-head')) && /Rhythm Guitar/.test(await page.textContent('.sidebar-now')))
   await page.screenshot({ path: `${out}sidebar-${label}.png` })
   await page.click('.sidebar-jump')
   await page.waitForTimeout(200)

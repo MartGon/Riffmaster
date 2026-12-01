@@ -7,6 +7,7 @@ import type { SongSettings } from '../library/types'
 import { snapSelectionToBars } from '../lib/loopRange'
 import { listSections, type SongSection } from '../lib/sections'
 import { barAtPoint } from './barAtPoint'
+import { tracksByInterest } from './defaultTrack'
 import { type AppliedSetup, applySetup, cleanSetup, type GuitarSetup, type GuitarSetups, undoSetup, writtenOf } from './guitarSetup'
 import { barStartAt, leadInStart, moveAndDraw, playbackRange } from './seek'
 import { splitTrackName } from '../lib/trackName'
@@ -247,18 +248,6 @@ function firstTickOfBar(lookup: TickLookup, barIndex: number): number | null {
     if (bar.masterBar.index === barIndex) return bar.start
   }
   return null
-}
-
-/** Picks the track to show first: a guitar if there is one, else a bass, else the first track. */
-function defaultTrackIndex(score: alphaTab.model.Score): number {
-  const isPitched = (track: alphaTab.model.Track) => !track.staves[0]?.isPercussion
-  const inFamily = (first: number, last: number) =>
-    score.tracks.find((track) => {
-      const program = track.playbackInfo.program
-      return isPitched(track) && program >= first && program <= last
-    })
-  // General MIDI programs 24-31 are guitars and 32-39 are basses.
-  return (inFamily(24, 31) ?? inFamily(32, 39) ?? score.tracks[0])?.index ?? 0
 }
 
 /**
@@ -598,9 +587,9 @@ export function usePlayer() {
       let first =
         wanted !== null && score.tracks.some((track) => track.index === wanted)
           ? wanted
-          : defaultTrackIndex(score)
+          : (tracksByInterest(score)[0]?.index ?? 0)
       if (loopAfterLoad.current?.firstPlayed && !canLearnOn(score.tracks[first])) {
-        first = score.tracks.find(canLearnOn)?.index ?? first
+        first = tracksByInterest(score).find(canLearnOn)?.index ?? first
       }
       const firstTrack = score.tracks.find((track) => track.index === first)
       // Before anything is drawn, the tab is re-fretted for the player's guitar.
