@@ -5,6 +5,16 @@ import type { Song } from '../library/types'
 import { versionText } from '../lib/version'
 import { Icon } from './Icon'
 
+export type LibraryKind = 'all' | 'songs' | 'exercises'
+
+function isExercise(song: Song): boolean {
+  return song.artist === 'Exercise'
+}
+
+function ofKind(song: Song, kind: LibraryKind): boolean {
+  return kind === 'all' || (kind === 'exercises') === isExercise(song)
+}
+
 interface Props {
   /** Null while the list is being read from storage. */
   songs: Song[] | null
@@ -29,6 +39,9 @@ interface Props {
   /** The list shown, or null for the whole library. */
   list: string | null
   onShowList: (name: string | null) => void
+  /** Whether songs, exercises or both are shown. */
+  kind: LibraryKind
+  onShowKind: (kind: LibraryKind) => void
   /** Opens the lists of one song. */
   onEditLists: (song: Song) => void
   onMove: (list: string, song: Song, step: -1 | 1) => void
@@ -91,6 +104,8 @@ export function LibraryView({
   plan,
   list: wanted,
   onShowList,
+  kind: wantedKind,
+  onShowKind,
   onEditLists,
   onMove,
   onPlayList,
@@ -114,7 +129,12 @@ export function LibraryView({
   const lists = allLists(songs)
   // A list emptied here or on another device is gone.
   const list = wanted !== null && lists.some((item) => item.name === wanted) ? wanted : null
-  const shown = list === null ? songs : songsInList(songs, list)
+  const inList = list === null ? songs : songsInList(songs, list)
+  const exercises = inList.filter(isExercise).length
+  // The filter only helps when the library holds both kinds.
+  const mixed = songs.some(isExercise) && songs.some((song) => !isExercise(song))
+  const kind = mixed ? wantedKind : 'all'
+  const shown = inList.filter((song) => ofKind(song, kind))
 
   if (songs.length === 0) {
     return (
@@ -183,16 +203,48 @@ export function LibraryView({
       </div>
       {practised && <p className="library-streak">{practised}</p>}
       {plan}
-      {lists.length > 0 && (
-        <div className="list-chips" role="group" aria-label="Lists">
-          <button type="button" className="toggle" aria-pressed={list === null} onClick={() => onShowList(null)}>
-            All <span className="list-count">{songs.length}</span>
-          </button>
-          {lists.map((item) => (
-            <button key={item.name} type="button" className="toggle" aria-pressed={list === item.name} onClick={() => onShowList(item.name)}>
-              {item.name} <span className="list-count">{item.count}</span>
-            </button>
-          ))}
+      {(mixed || lists.length > 0) && (
+        <div className="list-chips">
+          {mixed && (
+            <div className="chip-group" role="group" aria-label="Show">
+              {(
+                [
+                  ['songs', 'Songs', inList.length - exercises],
+                  ['exercises', 'Exercises', exercises],
+                ] as const
+              ).map(([value, label, count]) => {
+                const other = value === 'songs' ? 'exercises' : 'songs'
+                // Both ticked is everything; one of them always stays ticked.
+                const on = kind !== other
+                const only = kind === value
+                return (
+                  <label key={value} className="check-chip" title={only ? 'One kind always stays shown' : undefined}>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={() => {
+                        if (only) return
+                        onShowKind(on ? other : 'all')
+                      }}
+                    />
+                    {label} <span className="list-count">{count}</span>
+                  </label>
+                )
+              })}
+            </div>
+          )}
+          {lists.length > 0 && (
+            <div className="chip-group" role="group" aria-label="Lists">
+              <button type="button" className="toggle" aria-pressed={list === null} onClick={() => onShowList(null)}>
+                All tabs <span className="list-count">{songs.length}</span>
+              </button>
+              {lists.map((item) => (
+                <button key={item.name} type="button" className="toggle" aria-pressed={list === item.name} onClick={() => onShowList(item.name)}>
+                  {item.name} <span className="list-count">{item.count}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {list !== null && (
@@ -209,12 +261,15 @@ export function LibraryView({
           </button>
         </div>
       )}
+      {shown.length === 0 && (
+        <p className="songs-none">{kind === 'exercises' ? 'No exercises' : 'No songs'} {list === null ? 'in the library' : 'in this list'}.</p>
+      )}
       <ul ref={rows} className="songs" aria-label={list ?? 'All tabs'}>
         {shown.map((song, index) => (
           <li key={song.id} className="song-row">
             <button type="button" className="song-open" onClick={() => onOpen(song)}>
-              <span className={song.artist === 'Exercise' ? 'song-tile exercise' : 'song-tile'} aria-hidden="true">
-                <Icon name={song.artist === 'Exercise' ? 'exercise' : 'notation'} />
+              <span className={isExercise(song) ? 'song-tile exercise' : 'song-tile'} aria-hidden="true">
+                <Icon name={isExercise(song) ? 'exercise' : 'notation'} />
               </span>
               <span className="song-text">
                 <span className="song-row-title">{song.title}</span>
@@ -230,7 +285,8 @@ export function LibraryView({
                 {progress.has(song.id) && <Mastery progress={progress.get(song.id)!} />}
               </span>
             </button>
-            {list !== null && (
+            {/* Moving past hidden rows would look like nothing happened, so moves wait for the whole list. */}
+            {list !== null && kind === 'all' && (
               <>
                 <button
                   type="button"

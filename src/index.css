@@ -835,6 +835,86 @@ button:disabled {
   color: var(--text-muted);
 }
 
+.list-chips .chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: inherit;
+}
+
+/* What kind of tab is shown, then which list, set apart by a rule. */
+.list-chips .chip-group + .chip-group {
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+}
+
+/* On a phone each group takes its own row, as a rule at the start of a row looks stray. */
+@media (max-width: 480px) {
+  .list-chips {
+    flex-direction: column;
+  }
+
+  .list-chips .chip-group + .chip-group {
+    padding-left: 0;
+    border-left: none;
+  }
+}
+
+/* A checkbox shown only as a chip that lights up: the hidden input stays for the keyboard and screen readers. */
+.check-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  transition: background 120ms, border-color 120ms, color 120ms;
+}
+
+.check-chip input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.check-chip:hover {
+  background: var(--surface-2);
+}
+
+.check-chip:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.check-chip:has(input:checked) .list-count {
+  color: inherit;
+}
+
+.check-chip:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.check-chip:active {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check-chip {
+    transition: none;
+  }
+}
+
+.songs-none {
+  color: var(--text-muted);
+}
+
 .toggle[aria-pressed='true'] .list-count {
   color: inherit;
 }

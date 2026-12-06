@@ -15,7 +15,7 @@ import { useListenBack } from './practice/useListenBack'
 import { ChoiceDialog, FormDialog } from './components/FormDialog'
 import { Fretboard } from './components/Fretboard'
 import { Icon } from './components/Icon'
-import { LibraryView } from './components/LibraryView'
+import { type LibraryKind, LibraryView } from './components/LibraryView'
 import { NewTabDialog } from './components/NewTabDialog'
 import { PedalDialog } from './components/PedalDialog'
 import { PlanBar } from './components/PlanBar'
@@ -224,6 +224,8 @@ export default function App() {
   const [findOnlineOpen, setFindOnlineOpen] = useState(false)
   /** The list the library shows; the song whose lists are being changed; the list being renamed. */
   const [libraryList, setLibraryList] = useState<string | null>(null)
+  /** Whether the library shows songs, exercises or both. */
+  const [libraryKind, setLibraryKind] = useState<LibraryKind>('all')
   const [listsFor, setListsFor] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   /** Songs being played through in a list's order. */
@@ -1225,6 +1227,8 @@ export default function App() {
           }}
           list={libraryList}
           onShowList={setLibraryList}
+          kind={libraryKind}
+          onShowKind={setLibraryKind}
           onEditLists={(song) => setListsFor(song.id)}
           onMove={(list, song, step) => void changeLists(moveInList(library.songs ?? [], list, song.id, step))}
           onPlayList={(list) => {
