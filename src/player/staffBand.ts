@@ -55,14 +55,43 @@ const MAX_CATCH_UP_PX = 40
  * iPhone then shows it at the wrong place for a frame now and then, so the
  * cursor flickers as it reaches each note. Here it is moved frame by frame
  * instead, from where it is to the next beat.
+ *
+ * During a count-in it stays on its beat. alphaTab draws the cursor as
+ * playing whenever it draws it while the player says Playing, which during a
+ * count-in happens when the tab is drawn again (the window resized) or a
+ * move made before Play is drawn late; it would then glide off through the
+ * first beat before the song begins. Such a move waits for `release`.
  */
 export class StaffCursorHandler extends alphaTab.ToNextBeatAnimatingCursorHandler {
   private frame = 0
   private x = 0
+  /** The move asked for during a count-in, made once the song begins. */
+  private held: (() => void) | null = null
+
+  /** Whether a count-in is under way. */
+  private readonly countingIn: () => boolean
+
+  constructor(countingIn: () => boolean = () => false) {
+    super()
+    this.countingIn = countingIn
+  }
 
   private halt() {
     if (this.frame) cancelAnimationFrame(this.frame)
     this.frame = 0
+    this.held = null
+  }
+
+  /** The song has begun after a count-in: the cursor sets off, if it was held. */
+  release() {
+    const go = this.held
+    this.held = null
+    go?.()
+  }
+
+  /** Playback stopped: a move held for the count-in is not made. */
+  forget() {
+    this.held = null
   }
 
   private moveTo(cursor: alphaTab.platform.IContainer, x: number) {
@@ -98,6 +127,11 @@ export class StaffCursorHandler extends alphaTab.ToNextBeatAnimatingCursorHandle
     cursorMode: CursorMode,
   ) {
     this.halt()
+    if (this.countingIn()) {
+      this.moveTo(cursor, startBeatX)
+      this.held = () => this.transitionBeatCursor(cursor, _beat, startBeatX, nextBeatX, duration, cursorMode)
+      return
+    }
     if (!(duration > 0)) {
       this.moveTo(cursor, nextBeatX)
       return

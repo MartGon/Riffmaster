@@ -532,7 +532,9 @@ export function usePlayer() {
       },
     })
     // Cursors as tall as the staves, not as the tempo and markers above them.
-    api.customCursorHandler = new StaffCursorHandler()
+    // It also keeps the cursor still through a count-in.
+    const cursorHandler = new StaffCursorHandler(() => countingInNow.current)
+    api.customCursorHandler = cursorHandler
     prepareWorkletScope(api)
     apiRef.current = api
     setApi(api)
@@ -909,6 +911,7 @@ export function usePlayer() {
         if (countingIn && !rebuilt) leaveCountIn()
         countingIn = false
         countingInNow.current = false
+        cursorHandler.forget()
       }
       patch({ isPlaying: playing })
     })
@@ -916,6 +919,8 @@ export function usePlayer() {
       if (!args.isSeek) {
         countingIn = false
         countingInNow.current = false
+        // The song is under way: a cursor held through the count-in sets off.
+        cursorHandler.release()
       }
     })
     // Coming back to the page is a good moment to wake the audio; iOS may
