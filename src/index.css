@@ -3253,6 +3253,47 @@ kbd {
   font-size: 1.05rem;
 }
 
+.plan-pick {
+  min-width: 0;
+  max-width: min(100%, 320px);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.plan-about {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.plan-author {
+  font-style: italic;
+}
+
+.plan-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.link-button {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-button:hover:not(:disabled) {
+  color: var(--text);
+}
+
 .plan-progress,
 .plan-minutes span {
   color: var(--text-muted);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { deleteSong, listSongs, setBlockedHandler } from './db'
+import { deleteRoutine, deleteSong, listRoutines, listSongs, setBlockedHandler } from './db'
 import { importFile, UnreadableFileError } from './importFile'
-import type { Song } from './types'
+import type { Routine, Song } from './types'
 
 export interface ImportResult {
   added: Song[]
@@ -14,13 +14,16 @@ export interface ImportResult {
 /** The list of saved songs, kept in step with the browser's storage. */
 export function useLibrary() {
   const [songs, setSongs] = useState<Song[] | null>(null)
+  const [routines, setRoutines] = useState<Routine[]>([])
   const [storageError, setStorageError] = useState(false)
   /** True while another tab with an older version of the app keeps the library from opening. */
   const [blocked, setBlocked] = useState(false)
 
   const refresh = useCallback(async () => {
     try {
-      setSongs(await listSongs())
+      const [list, kept] = await Promise.all([listSongs(), listRoutines()])
+      setSongs(list)
+      setRoutines(kept)
     } catch {
       setSongs([])
       setStorageError(true)
@@ -30,11 +33,12 @@ export function useLibrary() {
   useEffect(() => {
     let current = true
     setBlockedHandler(() => current && setBlocked(true))
-    listSongs().then(
-      (list) => {
+    Promise.all([listSongs(), listRoutines()]).then(
+      ([list, kept]) => {
         if (!current) return
         setBlocked(false)
         setSongs(list)
+        setRoutines(kept)
       },
       () => {
         if (!current) return
@@ -73,5 +77,13 @@ export function useLibrary() {
     [refresh],
   )
 
-  return { songs, storageError, blocked, refresh, addFiles, remove }
+  const removeRoutine = useCallback(
+    async (id: string) => {
+      await deleteRoutine(id)
+      await refresh()
+    },
+    [refresh],
+  )
+
+  return { songs, routines, storageError, blocked, refresh, addFiles, remove, removeRoutine }
 }

@@ -1,11 +1,11 @@
 import { randomId, sha256 } from '../lib/ids'
 import { type DBSchema, type IDBPDatabase, type IDBPTransaction, openDB } from 'idb'
 import { type ListChanges, sameLists } from './lists'
-import { defaultSongSettings, type Song, type SongSettings, type TakeRecord, type TakeRecording } from './types'
+import { defaultSongSettings, type Routine, type Song, type SongSettings, type TakeRecord, type TakeRecording } from './types'
 
 /**
  * A change made on this device that sync has not sent yet. Keyed by
- * `song:<id>` or `take:<id>`; the current record is read when it is sent,
+ * `song:<id>`, `take:<id>` or `routine:<id>`; the current record is read when it is sent,
  * and a take that is no longer there is sent as removed.
  */
 export interface Pending {
@@ -25,6 +25,8 @@ export interface LibrarySchema extends DBSchema {
   /** Recordings of takes, on this device only; never synced. What they are, and their sound apart, so the size can be kept down without reading the sound. */
   recordings: { key: string; value: RecordingInfo; indexes: { songId: string; at: number } }
   recordingAudio: { key: string; value: ArrayBuffer }
+  /** Practice routines, including deletion markers, as songs keep them. */
+  routines: { key: string; value: Routine }
 }
 
 /** The outbox store, in whichever transaction is writing to it. */
@@ -40,6 +42,10 @@ function stamp(): string {
 /** Notes a change for sync to send. Changes made by sync itself from another device are not noted. */
 export function markSong(outbox: Outbox, id: string): Promise<string> {
   return outbox.put({ stamp: stamp() }, `song:${id}`)
+}
+
+export function markRoutine(outbox: Outbox, id: string): Promise<string> {
+  return outbox.put({ stamp: stamp() }, `routine:${id}`)
 }
 
 export function markTake(outbox: Outbox, take: Pick<TakeRecord, 'id' | 'songId'>): Promise<string> {
@@ -71,7 +77,7 @@ export function setBlockedHandler(handler: (() => void) | null): void {
 }
 
 export function db(): Promise<IDBPDatabase<LibrarySchema>> {
-  dbPromise ??= openDB<LibrarySchema>('riffmaster', 4, {
+  dbPromise ??= openDB<LibrarySchema>('riffmaster', 5, {
     async upgrade(database, oldVersion, _newVersion, transaction) {
       if (oldVersion < 1) {
         const songs = database.createObjectStore('songs', { keyPath: 'id' })
@@ -94,6 +100,9 @@ export function db(): Promise<IDBPDatabase<LibrarySchema>> {
         recordings.createIndex('songId', 'songId')
         recordings.createIndex('at', 'at')
         database.createObjectStore('recordingAudio')
+      }
+      if (oldVersion < 5) {
+        database.createObjectStore('routines', { keyPath: 'id' })
       }
     },
     blocked() {
@@ -483,3 +492,30 @@ export async function clearTakes(songId: string, trackIndex: number): Promise<vo
   changed()
 }
 
+
+/** Routines not deleted, most recently changed first. */
+export async function listRoutines(): Promise<Routine[]> {
+  const all = await (await db()).getAll('routines')
+  return all.filter((routine) => routine.deletedAt === null).sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
+}
+
+/** Keeps a routine, new or changed, for sync to send. */
+export async function saveRoutine(routine: Routine): Promise<void> {
+  const tx = (await db()).transaction(['routines', 'outbox'], 'readwrite')
+  await tx.objectStore('routines').put(routine)
+  await markRoutine(tx.objectStore('outbox'), routine.id)
+  await tx.done
+  changed()
+}
+
+/** Leaves a deletion marker on a routine, so the deletion reaches other devices. */
+export async function deleteRoutine(id: string, now = Date.now()): Promise<void> {
+  const tx = (await db()).transaction(['routines', 'outbox'], 'readwrite')
+  const routine = await tx.objectStore('routines').get(id)
+  if (routine) {
+    await tx.objectStore('routines').put({ ...routine, steps: [], deletedAt: now, updatedAt: Math.max(now, routine.updatedAt + 1) })
+    await markRoutine(tx.objectStore('outbox'), id)
+  }
+  await tx.done
+  changed()
+}

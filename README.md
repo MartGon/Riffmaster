@@ -99,6 +99,39 @@ offline; changes are exchanged whenever it is signed in and online.
 
 Builds without these values have no sync button.
 
+### Asking Claude about your practice (MCP)
+
+`mcp/` is an MCP server that reads the synced library and practice history from Supabase,
+so Claude can review results, read the tab and see today's plan, and make **practice
+routines**. Routines are the only thing it changes. It sees what the devices have synced,
+and works it out with the app's own code, so the figures match the app. Bars and tracks
+are numbered from 1, as the app shows them.
+
+1. Sync must be set up as above, with each device signed in at least once. A project set
+   up before routines existed needs `supabase/schema.sql` run once more (it is safe to
+   run again); until then sync carries on without routines.
+2. Sign the server in once with the same account: `npm run mcp:login`. Only the session
+   is kept (in `~/.config/riffmaster/mcp-session.json`), never the password. Tab files it
+   reads are cached in `~/.cache/riffmaster/tabs/`.
+3. Register it with Claude Code. Node must be named by its full path, since Claude
+   starts the server without your shell's `PATH`:
+   ```
+   claude mcp add --scope user riffmaster -- "$(command -v node)" \
+     --import "$PWD/mcp/register.mjs" "$PWD/mcp/server.ts"
+   ```
+
+Review tools: `get_overview`, `list_songs`, `get_song`, `get_song_progress`,
+`get_practice_history`, `get_take`, `get_today_plan`, `get_bars`. Routine tools:
+`list_routines`, `get_routine`, `list_exercises`, `create_routine`, `update_routine`,
+`delete_routine`. It needs Node 23.6 or later, which runs the TypeScript directly.
+
+A routine is a list of steps: a passage of a song (track, bars, tempo) or a built-in
+exercise, each for some minutes, with a note on what to work on. It reaches the devices
+with their next sync. In the app, pick it from the menu at the top of the practice card,
+in place of today's plan; each device keeps its own choice. It is followed just like the
+plan: a take that covers a step's bars ticks it off for the day, and the routine can be
+deleted from the card.
+
 ## Scripts
 
 | Command | What it does |
@@ -111,6 +144,7 @@ Builds without these values have no sync button.
 | `npm run lint` | Lint (oxlint) |
 | `npm run sounds:setup` | Downloads the larger sound bank |
 | `npm run phone:setup` | Creates certificates for HTTPS on the local network |
+| `npm run mcp:login`, `npm run mcp` | Signs the MCP server in; runs it (Claude starts it itself) |
 | `npm run dev:phone`, `npm run preview:phone` | The two servers above, over HTTPS for a phone |
 
 Browser checks that drive the app in a real browser are in [e2e/](e2e/README.md). They

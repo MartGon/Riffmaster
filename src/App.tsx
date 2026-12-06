@@ -56,9 +56,12 @@ import {
 } from './library/db'
 import type { Song, SongSettings, TakeRecord } from './library/types'
 import { useLibrary } from './library/useLibrary'
-import type { PlanStep } from './plan/plan'
+import { completedSteps, type PlanStep } from './plan/plan'
 import { usePlan } from './plan/usePlan'
+import { routinePlanSteps } from './routines/routine'
+import { useChosenRoutine } from './routines/useChosenRoutine'
 import { SIDEWAYS, usePlayer } from './player/usePlayer'
+import { notedBarCounts } from './player/songSize'
 import { type NewRecording, type NewTake, usePractice } from './practice/usePractice'
 import { startSync } from './sync/sync'
 import { useTuner } from './tuner/useTuner'
@@ -120,7 +123,18 @@ export default function App() {
   const [songId, setSongId] = useState<string | null>(null)
   const plan = usePlan(library.songs)
   const refreshPlan = plan.refresh
-  /** The step of today's plan being practised, if any. */
+  /** A routine followed instead of today's plan, chosen on this device. */
+  const [routineId, setRoutineId] = useChosenRoutine()
+  const routine = library.routines.find((item) => item.id === routineId) ?? null
+  const routineSteps = useMemo(() => (routine ? routinePlanSteps(routine, library.songs ?? []) : null), [routine, library.songs])
+  const routineDone = useMemo(
+    () => (routineSteps ? completedSteps(routineSteps, plan.takes, library.songs ?? [], plan.now) : null),
+    [routineSteps, plan.takes, library.songs, plan.now],
+  )
+  /** The steps being followed: the routine's, or today's plan's. */
+  const steps = routineSteps ?? plan.steps
+  const stepsDone = routineDone ?? plan.done
+  /** The step of today's plan, or of the routine, being practised, if any. */
   const [planStepId, setPlanStepId] = useState<string | null>(null)
   /**
    * The song's own tempo and track while a plan step has set others: a step
@@ -423,20 +437,7 @@ export default function App() {
   useEffect(() => {
     const score = savedScore
     if (!songId || !savedBars || !score) return
-    const noted: Record<number, number> = {}
-    for (const track of score.tracks) {
-      // Bars practice scores: any staff, with a note that is neither muted, tied on nor a grace note.
-      const scored = new Set<number>()
-      for (const staff of track.staves) {
-        for (const bar of staff.bars) {
-          const has = bar.voices.some((voice) =>
-            voice.beats.some((beat) => !beat.isRest && beat.graceType === 0 && beat.notes.some((note) => !note.isDead && !note.isTieDestination)),
-          )
-          if (has) scored.add(bar.index)
-        }
-      }
-      noted[track.index] = scored.size
-    }
+    const noted = notedBarCounts(score)
     noteSongSize(songId, savedBars, trackCount, noted)
   }, [noteSongSize, savedBars, savedScore, songId, trackCount])
   const libraryProgress = useMemo(() => progressBySong(plan.takes, plan.sizes), [plan.takes, plan.sizes])
@@ -917,19 +918,19 @@ export default function App() {
     return id ? library.songs?.find((song) => song.id === id) : undefined
   }
 
-  const planStepIndex = plan.steps.findIndex((step) => step.id === planStepId)
-  const planStep = planStepIndex >= 0 ? plan.steps[planStepIndex] : null
+  const planStepIndex = steps.findIndex((step) => step.id === planStepId)
+  const planStep = planStepIndex >= 0 ? steps[planStepIndex] : null
   /** The next step still to do after the current one, going round to any left earlier in the plan. */
   const nextPlanStep = planStep
-    ? [...plan.steps.slice(planStepIndex + 1), ...plan.steps.slice(0, planStepIndex)].find(
-        (step) => !plan.done.has(step.id) && !plan.skipped.has(step.id),
+    ? [...steps.slice(planStepIndex + 1), ...steps.slice(0, planStepIndex)].find(
+        (step) => !stepsDone.has(step.id) && !plan.skipped.has(step.id),
       )
     : undefined
   const movePlanOn = () => {
     if (!planStep) return
     // Asked first: choosing Cancel leaves the step as it was.
     guardEdits(() => {
-      if (!plan.done.has(planStep.id)) plan.skip(planStep.id)
+      if (!stepsDone.has(planStep.id)) plan.skip(planStep.id)
       if (nextPlanStep) void runPlanStep(nextPlanStep)
       else leaveSong()
     })
@@ -1254,13 +1255,21 @@ export default function App() {
           }}
           plan={
             <PlanCard
-              steps={plan.steps}
-              done={plan.done}
+              steps={steps}
+              done={stepsDone}
               skipped={plan.skipped}
               minutes={plan.minutes}
               disabled={busy}
               onMinutes={plan.setMinutes}
               onStart={startPlanStep}
+              routines={library.routines}
+              routine={routine}
+              onPick={setRoutineId}
+              onDeleteRoutine={(item) => {
+                if (!window.confirm(`Delete the routine "${item.name}"? It goes from your other devices too.`)) return
+                setRoutineId(null)
+                void library.removeRoutine(item.id).catch(() => setNotice('The routine could not be deleted in this browser.'))
+              }}
             />
           }
         />
@@ -1296,8 +1305,8 @@ export default function App() {
           key={planStep.id}
           step={planStep}
           number={planStepIndex + 1}
-          total={plan.steps.length}
-          done={plan.done.has(planStep.id)}
+          total={steps.length}
+          done={stepsDone.has(planStep.id)}
           hasNext={nextPlanStep !== undefined}
           locked={practiceBusy}
           onNext={movePlanOn}
@@ -1307,7 +1316,7 @@ export default function App() {
 
       {ready && planStepId !== null && !planStep && (
         <div className="plan-bar" role="status">
-          <span className="plan-bar-text">This step is no longer in today&apos;s plan: the tab or the day changed.</span>
+          <span className="plan-bar-text">This step is no longer in the plan: the tab, the routine or the day changed.</span>
           <button type="button" className="icon-button" aria-label="Leave the plan" onClick={() => setPlanStepId(null)}>
             <Icon name="close" />
           </button>

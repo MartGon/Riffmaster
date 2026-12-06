@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Cursor, Remote, RemoteSongRow, RemoteTakeRow } from './engine'
+import type { Cursor, Remote, RemoteRoutineRow, RemoteSongRow, RemoteTakeRow } from './engine'
 
 const BUCKET = 'tabs'
 
@@ -14,6 +14,11 @@ function after(cursor: Cursor | null): string | null {
 
 function fail(error: { message: string } | null): void {
   if (error) throw new Error(error.message)
+}
+
+/** Whether an error says the routines table is not there: a project set up before routines existed. */
+export function missingTable(error: { code?: string; message: string }): boolean {
+  return error.code === 'PGRST205' || error.code === '42P01' || /could not find the table/i.test(error.message)
 }
 
 /** The tables and bucket made by supabase/schema.sql, for the signed-in user. */
@@ -48,6 +53,20 @@ export function supabaseRemote(client: SupabaseClient, userId: string): Remote {
     },
     async pushTakes(rows) {
       fail((await client.rpc('push_takes', { rows })).error)
+    },
+    async pullRoutines(cursor, limit) {
+      let query = client.from('routines').select('id, updated_at, record, modified').eq('user_id', userId)
+      const filter = after(cursor)
+      if (filter) query = query.or(filter)
+      const { data, error } = await query.order('modified').order('id').limit(limit)
+      if (error && missingTable(error)) return null
+      fail(error)
+      return (data ?? []).map(
+        (row): RemoteRoutineRow => ({ id: row.id, updatedAt: Number(row.updated_at), record: row.record, modified: row.modified }),
+      )
+    },
+    async pushRoutines(rows) {
+      fail((await client.rpc('push_routines', { rows })).error)
     },
     async upload(hash, data) {
       const { error } = await files.upload(path(hash), new Blob([data]), {

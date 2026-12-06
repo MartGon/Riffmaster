@@ -14,7 +14,10 @@ import {
   addSong,
   addTake,
   clearTakes,
+  deleteRoutine,
   getRecording,
+  listRoutines,
+  saveRoutine,
   deleteSong,
   listSongs,
   listTakes,
@@ -24,7 +27,7 @@ import {
   saveRecording,
   saveSongSettings,
 } from '../library/db'
-import type { Song, TakeRecord } from '../library/types'
+import type { Routine, Song, TakeRecord } from '../library/types'
 import { type Cursor, type Remote, syncOnce } from './engine'
 
 function file(text: string): ArrayBuffer {
@@ -61,6 +64,9 @@ const take = (songId: string, trackIndex = 0): Omit<TakeRecord, 'id'> => ({
 class FakeServer {
   songs = new Map<string, { id: string; updatedAt: number; record: Song; modified: string }>()
   takes = new Map<string, { id: string; songId: string; record: TakeRecord | null; modified: string }>()
+  routines = new Map<string, { id: string; updatedAt: number; record: unknown; modified: string }>()
+  /** False for a project set up before routines existed. */
+  routinesTable = true
   files = new Map<string, ArrayBuffer>()
   uploads = 0
   private clock = Date.parse('2026-01-01T00:00:00Z')
@@ -106,6 +112,19 @@ class FakeServer {
           const known = this.takes.get(row.id)
           if (known && (known.record === null || row.record !== null)) continue
           this.takes.set(row.id, { ...structuredClone(row), modified: this.now() })
+        }
+      },
+      pullRoutines: async (after, limit) => {
+        this.check()
+        return this.routinesTable ? page([...this.routines.values()], after, limit) : null
+      },
+      pushRoutines: async (rows) => {
+        this.check()
+        if (!this.routinesTable) throw new Error('Could not find the function public.push_routines')
+        for (const row of rows) {
+          const known = this.routines.get(row.id)
+          if (known && known.updatedAt >= row.updatedAt) continue
+          this.routines.set(row.id, { ...structuredClone(row), modified: this.now() })
         }
       },
       upload: async (hash, data) => {
@@ -370,6 +389,60 @@ describe('sync', () => {
 
     expect((await syncOnce(server.remote())).sent).toBe(2)
     expect(text(server.files.get(rest.hash)!)).toBe('old tab')
+  })
+
+  it('carries routines between devices, the newer version winning, and their deletion', async () => {
+    const made: Routine = {
+      id: 'r1',
+      name: 'Gig set',
+      description: 'Before the gig',
+      author: 'Claude',
+      createdAt: 1000,
+      updatedAt: 1000,
+      deletedAt: null,
+      steps: [{ id: 's', kind: 'focus', songId: 'x', title: 'Song', trackIndex: 0, bars: { first: 0, last: 3 }, speed: 0.8, minutes: 5, note: '' }],
+    }
+    // Written straight to the server, as the MCP server does.
+    server.routines.set('r1', { id: 'r1', updatedAt: 1000, record: made, modified: '2026-01-01T00:00:00.000Z' })
+    expect((await syncOnce(server.remote())).changed).toBe(true)
+    expect((await listRoutines()).map((routine) => routine.name)).toEqual(['Gig set'])
+
+    // An older version arriving later changes nothing.
+    server.routines.set('r1', { id: 'r1', updatedAt: 900, record: { ...made, name: 'Old' }, modified: '2026-01-02T00:00:00.000Z' })
+    await syncOnce(server.remote())
+    expect((await listRoutines())[0].name).toBe('Gig set')
+
+    await deleteRoutine('r1', 5000)
+    expect(await listRoutines()).toEqual([])
+    expect((await syncOnce(server.remote())).sent).toBe(1)
+    await on('b')
+    await syncOnce(server.remote())
+    expect(await listRoutines()).toEqual([])
+    expect(server.routines.get('r1')?.updatedAt).toBe(5000)
+  })
+
+  it('leaves out a routine record it cannot use', async () => {
+    server.routines.set('bad', { id: 'bad', updatedAt: 1, record: 'not a routine', modified: '2026-01-01T00:00:00.000Z' })
+    server.routines.set('odd', {
+      id: 'odd',
+      updatedAt: 2,
+      record: { name: 42, steps: [{ id: 'a' }, { id: 'b', songId: 'x', minutes: 900, speed: -1 }] },
+      modified: '2026-01-01T00:00:01.000Z',
+    })
+    await syncOnce(server.remote())
+    const [odd] = await listRoutines()
+    expect(odd).toMatchObject({ id: 'odd', name: 'Routine', deletedAt: null })
+    expect(odd.steps).toEqual([{ id: 'b', kind: 'focus', songId: 'x', title: 'Song', trackIndex: null, bars: null, speed: null, minutes: 60, note: '' }])
+  })
+
+  it('keeps routines waiting while the project has no table for them, and still syncs songs', async () => {
+    server.routinesTable = false
+    await addSong(song('Song A'))
+    await saveRoutine({ id: 'r2', name: 'Mine', description: '', author: '', createdAt: 1, updatedAt: 1, deletedAt: null, steps: [] })
+    expect((await syncOnce(server.remote())).sent).toBe(1)
+    server.routinesTable = true
+    expect((await syncOnce(server.remote())).sent).toBe(1)
+    expect(server.routines.has('r2')).toBe(true)
   })
 
   it('reads in pages', async () => {

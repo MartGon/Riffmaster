@@ -1,4 +1,5 @@
 import {
+  applyRemoteRoutine,
   applyRemoteSong,
   applyRemoteTake,
   clearMeta,
@@ -9,7 +10,7 @@ import {
   readFile,
   setMeta,
 } from '../library/syncStore'
-import type { Song, TakeRecord } from '../library/types'
+import type { Routine, Song, TakeRecord } from '../library/types'
 
 /** How far a device has read a table: the last row, ordered by when it changed on the server. */
 export interface Cursor {
@@ -32,6 +33,14 @@ export interface RemoteTakeRow {
   modified: string
 }
 
+export interface RemoteRoutineRow {
+  id: string
+  updatedAt: number
+  /** As written by a device or by Claude; checked before it is used. */
+  record: unknown
+  modified: string
+}
+
 /** Where devices leave their changes for each other: Supabase, or a stand-in in tests. */
 export interface Remote {
   userId: string
@@ -42,6 +51,13 @@ export interface Remote {
   pushSongs(rows: { id: string; updatedAt: number; record: Song }[]): Promise<void>
   /** Adds takes; a removal is final. */
   pushTakes(rows: { id: string; songId: string; record: TakeRecord | null }[]): Promise<void>
+  /**
+   * Routines changed after `after`, or null when the project has no table
+   * for them yet (made before routines existed): routines then wait.
+   */
+  pullRoutines?(after: Cursor | null, limit: number): Promise<RemoteRoutineRow[] | null>
+  /** Keeps the newer of two versions of each routine. */
+  pushRoutines?(rows: { id: string; updatedAt: number; record: Routine }[]): Promise<void>
   /** Stores a file under its hash. Storing one that is already there does nothing. */
   upload(hash: string, data: ArrayBuffer): Promise<void>
   download(hash: string): Promise<ArrayBuffer>
@@ -128,6 +144,30 @@ export async function syncOnce(remote: Remote): Promise<SyncResult> {
   }
   if (last) await setMeta('cursor:takes', last)
 
+  // Routines only refer to songs by id, so they need nothing else to be here first.
+  let routinesReady = false
+  if (remote.pullRoutines && remote.pushRoutines) {
+    routinesReady = true
+    cursor = rewind(await getMeta<Cursor>('cursor:routines'))
+    last = null
+    for (;;) {
+      const rows = await remote.pullRoutines(cursor, PAGE)
+      if (rows === null) {
+        routinesReady = false
+        break
+      }
+      for (const row of rows) {
+        if (await applyRemoteRoutine(row.id, row.updatedAt, row.record)) {
+          result.changed = true
+          result.received++
+        }
+        cursor = last = { modified: row.modified, id: row.id }
+      }
+      if (rows.length < PAGE) break
+    }
+    if (last) await setMeta('cursor:routines', last)
+  }
+
   const pending = await pendingChanges()
   const songs = pending.songs.filter((entry) => entry.song)
   for (const { song } of songs) {
@@ -153,5 +193,15 @@ export async function syncOnce(remote: Remote): Promise<SyncResult> {
     result.sent += batch.length
   }
   await clearPending(pending.takes.filter((entry) => !entry.songId))
+  // Without a table for them, routines stay in the outbox until there is one.
+  if (routinesReady && remote.pushRoutines) {
+    const routines = pending.routines.filter((entry) => entry.routine)
+    for (const batch of chunks(routines, CHUNK)) {
+      await remote.pushRoutines(batch.map(({ id, routine }) => ({ id, updatedAt: routine!.updatedAt, record: routine! })))
+      await clearPending(batch)
+      result.sent += batch.length
+    }
+    await clearPending(pending.routines.filter((entry) => !entry.routine))
+  }
   return result
 }

@@ -144,3 +144,46 @@ export interface TakeRecord {
   /** How long the take lasted, in ms. Missing in takes from before it was kept. */
   durationMs?: number
 }
+
+/** A kind of step, as today's plan labels its steps. */
+export type RoutineStepKind = 'warmup' | 'focus' | 'new' | 'review'
+
+/** One step of a routine: a passage of a song, or a built-in exercise, for some minutes. */
+export interface RoutineStep {
+  /** Unique within the routine. */
+  id: string
+  kind: RoutineStepKind
+  /** Null for a built-in exercise. */
+  songId: string | null
+  /** The song's title when the step was made, shown if the song is gone. */
+  title: string
+  /** For a built-in exercise: which one, and the file it is kept under in the library. */
+  exercise?: { id: string; fileName: string }
+  /** Null to let the player choose. */
+  trackIndex: number | null
+  /** Bars to loop, counted from 0; null for the whole piece. */
+  bars: { first: number; last: number } | null
+  /** Tempo to play at, 1 being the written tempo; null to leave it as it is. */
+  speed: number | null
+  minutes: number
+  /** What to work on in this step. */
+  note: string
+}
+
+/**
+ * A practice routine kept to be followed instead of today's plan, such as
+ * one Claude made for a gig. It syncs like a song: the newer version wins,
+ * and a deletion is kept as a marker.
+ */
+export interface Routine {
+  id: string
+  name: string
+  /** What the routine is for, in a sentence or two; empty if nothing is said. */
+  description: string
+  /** Who made it, such as "Claude". */
+  author: string
+  createdAt: number
+  updatedAt: number
+  deletedAt: number | null
+  steps: RoutineStep[]
+}

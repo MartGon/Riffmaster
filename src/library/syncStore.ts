@@ -1,5 +1,6 @@
-import { db, forgetRecordings, markSong, moveRecordings, markTake, originalKey, type Pending } from './db'
-import type { Song, TakeRecord } from './types'
+import { db, forgetRecordings, markRoutine, markSong, moveRecordings, markTake, originalKey, type Pending } from './db'
+import type { Routine, Song, TakeRecord } from './types'
+import { cleanRoutine } from '../routines/routine'
 import { mergeLists, sameLists } from './lists'
 
 /**
@@ -26,12 +27,21 @@ export interface PendingTake {
   take: TakeRecord | null
 }
 
-export async function pendingChanges(): Promise<{ songs: PendingSong[]; takes: PendingTake[] }> {
-  const tx = (await db()).transaction(['outbox', 'songs', 'takes'])
+export interface PendingRoutine {
+  key: string
+  stamp: string
+  id: string
+  /** Missing if the routine is gone from this device altogether. */
+  routine: Routine | undefined
+}
+
+export async function pendingChanges(): Promise<{ songs: PendingSong[]; takes: PendingTake[]; routines: PendingRoutine[] }> {
+  const tx = (await db()).transaction(['outbox', 'songs', 'takes', 'routines'])
   const keys = await tx.objectStore('outbox').getAllKeys()
   const entries = await tx.objectStore('outbox').getAll()
   const songs: PendingSong[] = []
   const takes: PendingTake[] = []
+  const routines: PendingRoutine[] = []
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i]
     const { stamp, songId } = entries[i]
@@ -41,10 +51,13 @@ export async function pendingChanges(): Promise<{ songs: PendingSong[]; takes: P
     } else if (key.startsWith('take:')) {
       const take = (await tx.objectStore('takes').get(id)) ?? null
       takes.push({ key, stamp, id, songId: take?.songId ?? songId ?? '', take })
+    } else if (key.startsWith('routine:')) {
+      const routineId = key.slice('routine:'.length)
+      routines.push({ key, stamp, id: routineId, routine: await tx.objectStore('routines').get(routineId) })
     }
   }
   await tx.done
-  return { songs, takes }
+  return { songs, takes, routines }
 }
 
 /** Forgets sent changes, unless they changed again while being sent. */
@@ -58,10 +71,11 @@ export async function clearPending(sent: { key: string; stamp: string }[]): Prom
 
 /** Marks everything in the library as still to be sent, e.g. for a different account. */
 export async function markEverything(): Promise<void> {
-  const tx = (await db()).transaction(['songs', 'takes', 'outbox'], 'readwrite')
+  const tx = (await db()).transaction(['songs', 'takes', 'routines', 'outbox'], 'readwrite')
   const outbox = tx.objectStore('outbox')
   for (const song of await tx.objectStore('songs').getAll()) await markSong(outbox, song.id)
   for (const take of await tx.objectStore('takes').getAll()) await markTake(outbox, take)
+  for (const routine of await tx.objectStore('routines').getAllKeys()) await markRoutine(outbox, routine)
   await tx.done
 }
 
@@ -261,4 +275,23 @@ export async function applyRemoteTake(id: string, songId: string, take: TakeReco
   }
   await tx.done
   return result
+}
+
+/**
+ * Takes in a routine from another device, or made by Claude: the newer
+ * version wins. A record the app cannot use is left out. Returns whether
+ * anything changed.
+ */
+export async function applyRemoteRoutine(id: string, updatedAt: number, record: unknown): Promise<boolean> {
+  const routine = cleanRoutine({ ...(typeof record === 'object' && record ? record : {}), id, updatedAt })
+  if (!routine) return false
+  const tx = (await db()).transaction('routines', 'readwrite')
+  const local = await tx.store.get(id)
+  if (local && local.updatedAt >= routine.updatedAt) {
+    await tx.done
+    return false
+  }
+  await tx.store.put(routine)
+  await tx.done
+  return true
 }

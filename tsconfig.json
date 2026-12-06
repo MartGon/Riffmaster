@@ -40,6 +40,7 @@
     "next-env.d.ts",
     "app",
     "src",
+    "mcp",
     "vitest.config.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"

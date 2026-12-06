@@ -97,3 +97,42 @@ create policy "read own tabs" on storage.objects for select to authenticated
 drop policy if exists "add own tabs" on storage.objects;
 create policy "add own tabs" on storage.objects for insert to authenticated
   with check (bucket_id = 'tabs' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Practice routines (added December 2026): a list of steps to follow instead
+-- of the daily plan, such as one Claude made through the MCP server. Kept
+-- like songs: the newer version wins, and a deletion stays as a marker.
+create table if not exists public.routines (
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  id text not null,
+  updated_at bigint not null,
+  record jsonb not null,
+  modified timestamptz not null default clock_timestamp(),
+  primary key (user_id, id)
+);
+
+create index if not exists routines_modified on public.routines (user_id, modified, id);
+
+drop trigger if exists routines_modified on public.routines;
+create trigger routines_modified before insert or update on public.routines
+  for each row execute function public.touch_modified();
+
+alter table public.routines enable row level security;
+
+drop policy if exists "own routines" on public.routines;
+create policy "own routines" on public.routines for all to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+-- Stores routines, keeping the newer of two versions of a routine.
+-- rows: [{ "id": ..., "updatedAt": ..., "record": {...} }]
+create or replace function public.push_routines(rows jsonb) returns void
+language sql security invoker set search_path = '' as $$
+  insert into public.routines (user_id, id, updated_at, record)
+  select auth.uid(), r ->> 'id', (r ->> 'updatedAt')::bigint, r -> 'record'
+  from jsonb_array_elements(rows) as r
+  on conflict (user_id, id) do update
+    set updated_at = excluded.updated_at, record = excluded.record
+    where public.routines.updated_at < excluded.updated_at;
+$$;
+
+revoke execute on function public.push_routines(jsonb) from anon, public;
+grant execute on function public.push_routines(jsonb) to authenticated;
