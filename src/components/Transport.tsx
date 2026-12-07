@@ -1,5 +1,6 @@
 import { effectiveTempo, MAX_SPEED, MIN_SPEED, SPEED_STEP } from '../lib/format'
 import type { PlayerActions, PlayerState } from '../player/usePlayer'
+import { CountInMenu } from './CountInMenu'
 import { Icon, type IconName } from './Icon'
 import { MoreMenu } from './MoreMenu'
 import { Seek } from './Seek'
@@ -137,25 +138,10 @@ export function Transport({
       <span className="toggle-label">{compact ? 'Select' : 'Select bars'}</span>
     </button>
   )
-  const leadIn = (
-    <button
-      type="button"
-      className="toggle"
-      aria-pressed={state.leadIn}
-      disabled={!ready || practiceBusy}
-      title="Lead-in: selected bars start one bar early, and that bar is not scored"
-      onClick={() => actions.setLeadIn(!state.leadIn)}
-    >
-      <Icon name="leadIn" />
-      <span className="toggle-label">Lead-in</span>
-    </button>
-  )
   const metronome = (
     <Toggle icon="metronome" label="Metronome" pressed={state.metronome} disabled={!ready} onChange={actions.setMetronome} />
   )
-  const countIn = (
-    <Toggle icon="countIn" label="Count-in" pressed={state.countIn} disabled={!ready} onChange={actions.setCountIn} />
-  )
+  const countIn = <CountInMenu mode={state.countIn} disabled={!ready} busy={state.isPlaying || practiceBusy} onChange={actions.setCountIn} />
   const view = (
     <>
       <Toggle
@@ -277,8 +263,7 @@ export function Transport({
               {select}
               {metronome}
               {countIn}
-              <MoreMenu on={[state.leadIn, notationOn, fretboardOpen, fingeringOn, tunerOpen, editorOpen].filter(Boolean).length} busy={state.isPlaying || practiceBusy}>
-                {leadIn}
+              <MoreMenu on={[notationOn, fretboardOpen, fingeringOn, tunerOpen, editorOpen].filter(Boolean).length} busy={state.isPlaying || practiceBusy}>
                 {view}
                 {tools}
               </MoreMenu>
@@ -288,7 +273,6 @@ export function Transport({
               <div className="toggle-group" role="group" aria-label="Playback">
                 {loop}
                 {select}
-                {leadIn}
                 {metronome}
                 {countIn}
               </div>

@@ -24,6 +24,11 @@ await page.waitForTimeout(800)
 const playing = () => page.$eval('.play', (e) => e.getAttribute('aria-label') === 'Pause')
 const until = (on) => page.waitForFunction((on) => (document.querySelector('.play')?.getAttribute('aria-label') === 'Pause') === on, on, { timeout: 5000 }).then(() => true, () => false)
 const tick = () => page.evaluate(() => window.__riffmaster.api().tickPosition)
+/** Chooses what comes before the song from the Count-in menu: Off, Clicks or The bar before. */
+const countIn = async (name) => {
+  await page.click('button[title^="Count-in"]')
+  await page.click(`.count-in-menu [role=radio]:has-text("${name}")`)
+}
 const bar = () => page.evaluate(() => {
   const api = window.__riffmaster.api()
   return api.tickCache.masterBars.find((b) => api.tickPosition >= b.start && api.tickPosition < b.end)?.masterBar.index
@@ -99,7 +104,7 @@ await page.keyboard.press('PageDown')
 await until(false)
 await page.evaluate(() => document.activeElement?.blur())
 // Back to the start during a count-in starts the song after a new count-in.
-await page.click('button[title="Count-in"]')
+await countIn('Clicks')
 await page.evaluate(() => document.activeElement?.blur())
 await page.keyboard.press('PageUp')
 await page.waitForTimeout(200)
@@ -111,7 +116,7 @@ await page.waitForFunction(() => window.__riffmaster.api().tickPosition > 400, n
 check('Back to the start during a count-in still starts the song', (await tick()) > 400 && (await playing()), String(await tick()))
 await page.keyboard.press('PageDown')
 await until(false)
-await page.click('button[title="Count-in"]')
+await countIn('Off')
 await page.evaluate(() => document.activeElement?.blur())
 // A held pedal does not scroll the tab.
 await page.$eval('.viewport', (e) => { e.scrollTop = 300 })

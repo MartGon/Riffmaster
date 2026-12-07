@@ -502,7 +502,7 @@ export default function App() {
     masterVolume: state.masterVolume,
     speed: state.speed,
     metronome: state.metronome,
-    countIn: state.countIn,
+    countIn: state.countIn !== 'off',
     isLooping: state.isLooping,
     pitch: state.pitch,
   })

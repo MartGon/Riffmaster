@@ -1,4 +1,5 @@
-// Lead-in: selected bars start one bar early, and that bar is not scored.
+// Count-in, "The bar before": selected bars start one bar early, and that bar is not scored;
+// without a selection it counts in with clicks.
 // Needs the dev server on port 5199 and `node expected.mjs` run first. `node leadin.mjs`
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
@@ -62,8 +63,11 @@ const tick = () => page.evaluate(() => window.__riffmaster.api().tickPosition)
 await page.click('button[title="Loop"]')
 await page.evaluate(({ sel, end }) => { window.__riffmaster.api().playbackRange = { startTick: sel, endTick: end } }, { sel, end })
 await page.waitForTimeout(300)
-await page.click('button[title^="Lead-in"]')
-check('the setting is remembered', await page.evaluate(() => JSON.parse(localStorage.getItem('riffmaster.prefs')).leadIn === true))
+await page.click('button[title^="Count-in"]')
+await page.screenshot({ path: `${out}count-in-menu.png` })
+await page.click('.count-in-menu [role=radio]:has-text("The bar before")')
+check('the choice is remembered', await page.evaluate(() => JSON.parse(localStorage.getItem('riffmaster.prefs')).countIn === 'bar'))
+check('the button says it is on', await page.$eval('button[title^="Count-in"]', (e) => e.classList.contains('on') && e.title === 'Count-in: the bar before'))
 
 // Plain Play.
 await page.click('.play')
@@ -117,6 +121,22 @@ const row = (await page.$eval('.history table tbody tr', (e) => e.textContent).c
 check('the history counts only the selected bar', /10–10/.test(row), row)
 now = await range()
 check('after the take, the range is the selection', now?.startTick === sel && now?.endTick === end, JSON.stringify(now))
+
+// Without a selection there is no bar to run up from: it counts in with clicks.
+await page.click('button[title="Practice"]')
+await page.click('button[aria-label="Clear selection"]')
+await page.evaluate((bar) => { window.__riffmaster.api().tickPosition = bar }, 4 * BAR)
+await page.waitForTimeout(400)
+await page.click('.play')
+await page.waitForTimeout(1200)
+const counting = await tick()
+await page.waitForTimeout(2500)
+const going = await tick()
+check('without a selection it counts in with clicks', Math.abs(counting - 4 * BAR) < 10 && going > 4 * BAR + 300, `${counting} then ${going}`)
+await page.click('.play')
+await page.waitForTimeout(400)
+// A run-up silences the clicks only while it starts: the next count-in has them.
+check('and the clicks are kept for it', await page.evaluate(() => window.__riffmaster.api().countInVolume === 1))
 check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()
 const failed = results.filter((ok) => !ok).length

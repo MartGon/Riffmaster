@@ -209,8 +209,12 @@ await page.waitForTimeout(1500)
 await page.click('text=Clear results').catch(() => {})
 await page.click('button[title="Practice"]')
 await page.waitForTimeout(500)
-const pressed = (title) => page.$eval(`button[title="${title}"]`, (b) => b.getAttribute('aria-pressed') === 'true')
-if (await pressed('Count-in')) await page.click('button[title="Count-in"]')
+/** Chooses what comes before the song from the Count-in menu: Off, Clicks or The bar before. */
+const countIn = async (name) => {
+  await page.click('button[title^="Count-in"]')
+  await page.click(`.count-in-menu [role=radio]:has-text("${name}")`)
+}
+await countIn('Off')
 const cursorX = () => page.evaluate(() => Math.round(document.querySelector('.at-cursor-beat')?.getBoundingClientRect().x ?? NaN))
 const x0 = await cursorX()
 await page.click('.play')
@@ -231,7 +235,7 @@ await page.waitForTimeout(1300)
 await page.click('.play')
 await page.waitForTimeout(800)
 // With a count-in, Play goes back to the start of the bar and counts in one bar, as a take does.
-await page.click('button[title="Count-in"]')
+await countIn('Clicks')
 const barX = () => page.evaluate(() => Math.round(document.querySelector('.at-cursor-bar')?.getBoundingClientRect().x ?? NaN))
 // Halfway through the bar, as after a pause there.
 await page.evaluate(() => {

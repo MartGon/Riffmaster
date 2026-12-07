@@ -192,9 +192,10 @@ async function run(label, viewport, colorScheme) {
 
   // Metronome + count-in toggles
   await page.click('button[title="Metronome"]')
-  await page.click('button[title="Count-in"]')
-  const on = await page.$$eval('.transport .toggle[aria-pressed=true]', (els) => els.map((e) => e.title))
-  check(`${label}: metronome and count-in toggle`, on.includes('Metronome') && on.includes('Count-in'), on.join(', '))
+  await page.click('button[title^="Count-in"]')
+  await page.click('.count-in-menu [role=radio]:has-text("Clicks")')
+  const on = await page.$$eval('.transport .toggle[aria-pressed=true], .transport .toggle.on', (els) => els.map((e) => e.title))
+  check(`${label}: metronome and count-in toggle`, on.includes('Metronome') && on.includes('Count-in: clicks'), on.join(', '))
 
   // Bad file
   await page.setInputFiles('input[type=file]', { name: 'broken.gp5', mimeType: 'application/octet-stream', buffer: Buffer.from('not a tab') })

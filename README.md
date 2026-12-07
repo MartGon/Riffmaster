@@ -10,6 +10,7 @@ offline once a song has been opened.
 ## Features
 
 - **Playback:** tab and standard notation, tempo control, looping a selection of bars,
+  a metronome, and a count-in of clicks or, for selected bars, of the bar before them,
   section markers, a mixer with master and per-track volume, and muting tracks. The panel
   beside the tab (sound, sections, tracks) folds part by part, and ☰ puts it away to give
   the tab the whole width.

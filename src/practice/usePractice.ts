@@ -994,7 +994,7 @@ export function usePractice(
       // speed trainer has rounds of its own instead.
       const looping = kind === 'practice' && current.isLooping && !trainerRef.current.running
       // A run-up into selected bars is played but not scored. Measuring the delay needs none.
-      const runUp = kind === 'practice' && selected && current.leadIn ? leadInStart(lookup, range.startTick) : null
+      const runUp = kind === 'practice' && selected && current.countIn === 'bar' ? leadInStart(lookup, range.startTick) : null
       const playStart = runUp ?? range.startTick
       patch({
         phase: 'starting',
@@ -1167,7 +1167,7 @@ export function usePractice(
           else settle()
         }
         api.metronomeVolume = now.metronome ? 1 : 0
-        api.countInVolume = now.countIn ? 1 : 0
+        api.countInVolume = now.countIn === 'off' ? 0 : 1
         if (kind === 'measure' && api.score) {
           const pick = (flag: 'muted' | 'solo') =>
             api.score!.tracks.filter((t) => now.tracks.find((info) => info.index === t.index)?.[flag])

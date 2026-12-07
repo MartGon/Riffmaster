@@ -1,7 +1,7 @@
 import * as alphaTab from '@coderline/alphatab'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clampSpeed } from '../lib/format'
-import { loadPrefs, MAX_VOLUME, savePrefs } from '../lib/prefs'
+import { type CountIn, loadPrefs, MAX_VOLUME, savePrefs } from '../lib/prefs'
 import { startOfflineStore } from '../lib/offline'
 import type { SongSettings } from '../library/types'
 import { snapSelectionToBars } from '../lib/loopRange'
@@ -68,9 +68,8 @@ export interface PlayerState {
   isLooping: boolean
   hasLoopRange: boolean
   metronome: boolean
-  countIn: boolean
-  /** Playing selected bars starts one bar before them. */
-  leadIn: boolean
+  /** What comes before the song: nothing, clicks, or for selected bars the bar before them. */
+  countIn: CountIn
   showNotation: boolean
   /** Overall volume as a factor, 1 being full. */
   masterVolume: number
@@ -104,8 +103,7 @@ const initialState: PlayerState = {
   isLooping: false,
   hasLoopRange: false,
   metronome: false,
-  countIn: false,
-  leadIn: false,
+  countIn: 'off',
   showNotation: false,
   masterVolume: 1,
   pitch: 0,
@@ -392,6 +390,13 @@ export function usePlayer() {
   const recounting = useRef(false)
   /** The selection, while playback is widened to run up to it from the bar before. */
   const leadIn = useRef<{ startTick: number; endTick: number } | null>(null)
+  /** The count-in's volume while a run-up starts without its clicks; put back once it plays. */
+  const clicksHeld = useRef<number | null>(null)
+  const restoreClicks = useCallback(() => {
+    const volume = clicksHeld.current
+    clicksHeld.current = null
+    if (volume !== null && apiRef.current) apiRef.current.countInVolume = volume
+  }, [])
   /** What the range goes back to while a practice take has widened it. */
   const heldRange = useRef<{ range: { startTick: number; endTick: number } | null } | null>(null)
   /** Puts the playback range back on the selection, keeping a position inside it. */
@@ -399,12 +404,13 @@ export function usePlayer() {
     const selected = leadIn.current
     const api = apiRef.current
     leadIn.current = null
+    restoreClicks()
     if (!selected || !api) return
     const tick = api.tickPosition
     api.playbackRange = playbackRange(selected)
     // Set either way: the position alphaTab shows does not follow a new range by itself.
     api.tickPosition = tick > selected.startTick && tick < selected.endTick ? tick : selected.startTick
-  }, [])
+  }, [restoreClicks])
   // Settings of the song being loaded, applied once its score arrives.
   const pendingSettings = useRef<SongSettings | null>(null)
   /** Every track silent, as while a recording of the song plays; the tracks' own mute is kept for afterwards. */
@@ -541,7 +547,7 @@ export function usePlayer() {
     apiRef.current = api
     setApi(api)
     api.metronomeVolume = prefs.metronome ? 1 : 0
-    api.countInVolume = prefs.countIn ? 1 : 0
+    api.countInVolume = prefs.countIn === 'off' ? 0 : 1
     api.masterVolume = prefs.masterVolume
     const patch = (partial: Partial<PlayerState>) => setState((s) => ({ ...s, ...partial }))
 
@@ -907,6 +913,8 @@ export function usePlayer() {
       if (playing) {
         countingIn = api.countInVolume > 0
         countingInNow.current = countingIn
+        // A run-up started without clicks; the next Play without one counts in again.
+        restoreClicks()
         watchStall()
       } else {
         window.clearInterval(stallTimer)
@@ -1053,7 +1061,7 @@ export function usePlayer() {
       api.destroy()
       setState({ ...initialState, ...loadPrefs() })
     }
-  }, [releaseLeadIn])
+  }, [releaseLeadIn, restoreClicks])
 
   /** Loads a tab file's bytes and applies the song's remembered settings, optionally looping some bars once it is ready. */
   const load = useCallback((data: ArrayBuffer, settings: SongSettings, loopBars?: { first: number; last: number; firstPlayed?: boolean } | null) => {
@@ -1093,17 +1101,19 @@ export function usePlayer() {
     const startLeadIn = (api: alphaTab.AlphaTabApi): boolean => {
       const range = api.playbackRange
       const lookup = api.tickCache
-      if (!stateRef.current.leadIn || !range || !lookup || leadIn.current) return false
+      if (stateRef.current.countIn !== 'bar' || !range || !lookup || leadIn.current) return false
       const first = leadInStart(lookup, range.startTick)
       if (first === null) return false
       if (startingPlay.current) return true
       startingPlay.current = true
       const selected = { startTick: range.startTick, endTick: range.endTick }
       const tick = api.tickPosition
-      // Resumed partway through the selection it goes on from there, from the bar's start with a count-in.
+      // Resumed partway through the selection it goes on from there. The bar before takes the place of the clicks.
       const inside = tick > selected.startTick + 4 && tick < selected.endTick
-      const from = !inside ? first : api.countInVolume > 0 ? (barStartAt(lookup, tick) ?? tick) : tick
+      const from = inside ? tick : first
       leadIn.current = selected
+      clicksHeld.current = api.countInVolume
+      api.countInVolume = 0
       api.playbackRange = playbackRange({ startTick: first, endTick: selected.endTick })
       setState((s) => ({ ...s, currentTick: from }))
       void moveAndDraw(api, from).then(() => {
@@ -1427,17 +1437,14 @@ export function usePlayer() {
           savePrefs({ metronome })
           setState((s) => ({ ...s, metronome }))
         }),
-      setCountIn: (countIn: boolean) =>
+      setCountIn: (countIn: CountIn) =>
         withApi((api) => {
-          api.countInVolume = countIn ? 1 : 0
+          if (countIn !== 'bar') releaseLeadIn()
+          clicksHeld.current = null
+          api.countInVolume = countIn === 'off' ? 0 : 1
           savePrefs({ countIn })
           setState((s) => ({ ...s, countIn }))
         }),
-      setLeadIn: (on: boolean) => {
-        savePrefs({ leadIn: on })
-        if (!on) releaseLeadIn()
-        setState((s) => ({ ...s, leadIn: on }))
-      },
       setShowNotation: (showNotation: boolean) =>
         withApi((api) => {
           api.settings.display.staveProfile = staveProfileFor(api.tracks[0], showNotation)
