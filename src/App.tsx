@@ -18,6 +18,7 @@ import { Icon } from './components/Icon'
 import { type LibraryKind, LibraryView } from './components/LibraryView'
 import { NewTabDialog } from './components/NewTabDialog'
 import { PedalDialog } from './components/PedalDialog'
+import { BackupDialog } from './components/BackupDialog'
 import { PlanBar } from './components/PlanBar'
 import { PlanCard } from './components/PlanCard'
 import { PracticePanel } from './components/PracticePanel'
@@ -247,6 +248,8 @@ export default function App() {
   /** While lists are being saved, their buttons wait, as they work from the library as it was. */
   const [listSaving, setListSaving] = useState(false)
   const [pedalOpen, setPedalOpen] = useState(false)
+  /** The backup dialog, with a backup file to restore if one was dropped on the app; false when closed. */
+  const [backup, setBackup] = useState<{ file: File | null } | false>(false)
   const [pedalKeys, setPedalKeys] = useState<PedalKeys>(loadPedalKeys)
   /** The passage a drill is being made from. */
   const [drillSource, setDrillSource] = useState<{ first: number; last: number; options: DrillOptions } | null>(null)
@@ -382,6 +385,12 @@ export default function App() {
 
   const addFiles = useCallback(
     async (files: File[]) => {
+      // A backup goes to restoring rather than in among the tabs.
+      const backupFile = files.find((file) => /\.zip$/i.test(file.name))
+      if (backupFile) {
+        setBackup({ file: backupFile })
+        files = files.filter((file) => file !== backupFile)
+      }
       if (files.length === 0) return null
       setBusy(true)
       const result = await library.addFiles(files)
@@ -1248,6 +1257,7 @@ export default function App() {
           onExercises={() => setExercisesOpen(true)}
           onFindNote={() => setFindNoteOpen(true)}
           onFindOnline={() => setFindOnlineOpen(true)}
+          onBackup={() => setBackup({ file: null })}
           onDelete={(song) => {
             if (window.confirm(`Remove "${song.title}" from the library?`)) {
               void library.remove(song.id)
@@ -1462,6 +1472,14 @@ export default function App() {
             setLibraryList(name)
           }}
           onClose={() => setRenaming(null)}
+        />
+      )}
+
+      {backup && (
+        <BackupDialog
+          initialFile={backup.file}
+          onRestored={library.refresh}
+          onClose={() => setBackup(false)}
         />
       )}
 

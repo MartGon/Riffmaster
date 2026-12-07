@@ -1,5 +1,5 @@
 /** The commit this build was made from, with a "+" for changes not yet committed. */
-const BUILD_VERSION = process.env.NEXT_PUBLIC_BUILD_VERSION ?? 'unknown'
+export const BUILD_VERSION = process.env.NEXT_PUBLIC_BUILD_VERSION ?? 'unknown'
 
 /** When this build was made, as an ISO date. */
 const BUILD_TIME = process.env.NEXT_PUBLIC_BUILD_TIME ?? ''

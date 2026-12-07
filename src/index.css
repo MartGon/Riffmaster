@@ -3472,3 +3472,45 @@ kbd {
 .drill-choice.unavailable {
   opacity: 0.6;
 }
+
+/* Back up and restore: two parts, each with what it does and its buttons. */
+.backup-dialog section + section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.backup-dialog h3 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+
+.backup-holds {
+  margin: 8px 0;
+  font-size: 0.9rem;
+}
+
+.backup-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+
+.backup-when {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.library-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 24px;
+}
+
+.library-foot .app-version {
+  margin-top: 0;
+}

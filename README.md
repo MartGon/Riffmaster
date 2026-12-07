@@ -37,6 +37,10 @@ offline once a song has been opened.
   stored itself for offline use.
 - **Library:** songs are stored in the browser (IndexedDB), with their settings and
   practice history, and work offline.
+- **Back up and restore:** download the whole library (tabs, settings, lists, practice
+  history, routines and, if chosen, the recordings of takes) as one `.zip` file, and restore
+  it in any browser. Restoring only adds what is missing and never replaces what is there.
+  The tabs inside the file can also be unzipped and opened on their own.
 - **Sync (optional):** sign in to keep the library the same on several devices, through
   your own Supabase project. Without it nothing is sent to a server.
 

@@ -34,6 +34,8 @@ interface Props {
   onFindNote: () => void
   /** Looks for tabs on other sites. */
   onFindOnline: () => void
+  /** Opens backing up and restoring the library. */
+  onBackup: () => void
   /** Today's practice plan, shown above the list. */
   plan: ReactNode
   /** The list shown, or null for the whole library. */
@@ -101,6 +103,7 @@ export function LibraryView({
   onExercises,
   onFindNote,
   onFindOnline,
+  onBackup,
   plan,
   list: wanted,
   onShowList,
@@ -164,7 +167,12 @@ export function LibraryView({
           </button>
         </div>
         <p className="hint">Guitar Pro 3 to 8 (.gp, .gpx, .gp5, .gp4, .gp3) and MusicXML</p>
-        <p className="app-version">{versionText()}</p>
+        <div className="library-foot">
+          <button type="button" className="link-button" disabled={busy} onClick={onBackup}>
+            Restore a backup
+          </button>
+          <p className="app-version">{versionText()}</p>
+        </div>
       </div>
     )
   }
@@ -342,7 +350,12 @@ export function LibraryView({
           </li>
         ))}
       </ul>
-      <p className="app-version">{versionText()}</p>
+      <div className="library-foot">
+        <button type="button" className="link-button" disabled={busy} onClick={onBackup}>
+          Back up or restore the library
+        </button>
+        <p className="app-version">{versionText()}</p>
+      </div>
     </div>
   )
 }

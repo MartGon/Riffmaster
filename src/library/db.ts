@@ -64,6 +64,9 @@ function changed(): void {
   for (const listener of changeListeners) listener()
 }
 
+/** Tells sync about changes written outside this file, such as a restored backup. */
+export const noteLocalChange = changed
+
 let dbPromise: Promise<IDBPDatabase<LibrarySchema>> | null = null
 let onBlocked: (() => void) | null = null
 
@@ -358,7 +361,7 @@ export async function deleteSong(id: string, now = Date.now()): Promise<void> {
 }
 
 /** A recording without its sound, and how big the sound is. */
-type RecordingInfo = Omit<TakeRecording, 'wav'> & { bytes: number }
+export type RecordingInfo = Omit<TakeRecording, 'wav'> & { bytes: number }
 
 /** Most recordings kept, and most room they take; the oldest go first. A minute is about 2.9 MB. */
 export const MAX_RECORDINGS = 40
