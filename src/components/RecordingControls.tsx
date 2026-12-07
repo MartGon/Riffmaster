@@ -52,7 +52,7 @@ export function RecordingControls(props: Props) {
         <p className="recording-hint">
           {settings
             ? 'Lined up on another device. Add the same file here to play it; it stays on this device.'
-            : 'Play along with the band: add an audio file of this song. It is lined up with the tab, follows its speed and loops, and stays on this device.'}
+            : 'Play along with the band: add an audio file of this song. It is lined up with the tab, follows its speed and loops, and stays on this device. Once it is here, a version without guitar can be added too.'}
         </p>
         <button type="button" className="button" disabled={disabled || busy !== null} onClick={() => picker.current?.click()}>
           {busy === 'adding' ? 'Reading…' : 'Add a recording'}
@@ -76,21 +76,11 @@ export function RecordingControls(props: Props) {
         Play the recording
       </label>
       <AudioPicker picker={backingPicker} label="Version without guitar" onFile={onAddBacking} />
-      {state.backing ? (
+      {state.backing && (
         <label className="check" title={state.backing.name}>
           <input type="checkbox" checked={settings?.backing ?? false} disabled={disabled || busy !== null} onChange={(event) => onBacking(event.target.checked)} />
           Without guitar
         </label>
-      ) : (
-        <button
-          type="button"
-          className="link-button"
-          disabled={disabled || busy !== null}
-          title={`The same recording with the guitar taken out, to play the part over the band. ${SEPARATE_COMMAND} makes one.`}
-          onClick={() => backingPicker.current?.click()}
-        >
-          {busy === 'backing' ? 'Reading…' : 'Add a version without guitar…'}
-        </button>
       )}
       <label className="master-volume">
         <span>Level</span>
@@ -124,6 +114,17 @@ export function RecordingControls(props: Props) {
       <button type="button" className="button" disabled={disabled || busy !== null} onClick={onOpenLineUp}>
         Line up…
       </button>
+      {!state.backing && (
+        <button
+          type="button"
+          className="button"
+          disabled={disabled || busy !== null}
+          title={`The same recording with the guitar taken out, to play the part over the band. ${SEPARATE_COMMAND} makes one.`}
+          onClick={() => backingPicker.current?.click()}
+        >
+          {busy === 'backing' ? 'Reading…' : 'Add a version without guitar…'}
+        </button>
+      )}
     </div>
   )
 }

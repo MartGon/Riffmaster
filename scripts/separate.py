@@ -53,15 +53,33 @@ def write_audio(path: str, audio: torch.Tensor, rate: int) -> None:
     )
 
 
+def graphics_card() -> str:
+    """'cuda' when there is a graphics card PyTorch can run on, else 'cpu'."""
+    if not torch.cuda.is_available():
+        return "cpu"
+    major, minor = torch.cuda.get_device_capability(0)
+    name = torch.cuda.get_device_name(0)
+    # A build without kernels for the card loads, and fails only when used.
+    # Kernels for an older card of the same generation (sm_60 for a 6.1) run on it.
+    built = [arch.split("_")[1] for arch in torch.cuda.get_arch_list() if arch.startswith("sm_")]
+    if not any(len(code) >= 2 and int(code[:-1]) == major and int(code[-1]) <= minor for code in built):
+        print(f"This PyTorch cannot run on the {name}: using the processor. `npm run separate:setup` installs the build for it.", file=sys.stderr)
+        return "cpu"
+    print(f"Using the {name}", file=sys.stderr)
+    return "cuda"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Take the guitar out of a recording.")
     parser.add_argument("input")
     parser.add_argument("output")
     parser.add_argument("--guitar", help="also write the guitar on its own to this file")
     parser.add_argument("--shifts", type=int, default=1, help="passes with the sound shifted a little, averaged: better, and that many times slower")
+    parser.add_argument("--cpu", action="store_true", help="use the processor even when there is a graphics card")
     args = parser.parse_args()
 
     torch.set_num_threads(os.cpu_count() or 1)
+    device = "cpu" if args.cpu else graphics_card()
     model = get_model(MODEL)
     model.eval()
     rate = model.samplerate
@@ -72,8 +90,19 @@ def main() -> None:
     # The model expects sound of a steady level; the stems are scaled back afterwards.
     reference = mix.mean(0)
     mean, std = reference.mean(), reference.std() + 1e-8
-    with torch.no_grad():
-        stems = apply_model(model, ((mix - mean) / std)[None], device="cpu", shifts=args.shifts, split=True, overlap=0.25, progress=True)[0]
+    def separate(on: str) -> torch.Tensor:
+        with torch.no_grad():
+            return apply_model(model, ((mix - mean) / std)[None], device=on, shifts=args.shifts, split=True, overlap=0.25, progress=True)[0].cpu()
+
+    try:
+        stems = separate(device)
+    except torch.OutOfMemoryError:
+        if device == "cpu":
+            raise
+        print("The graphics card ran out of memory: going on with the processor.", file=sys.stderr)
+        model.cpu()
+        torch.cuda.empty_cache()
+        stems = separate("cpu")
     stems = stems * std + mean
     names = list(model.sources)
     guitar = names.index("guitar")

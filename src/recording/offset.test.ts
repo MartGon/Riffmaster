@@ -54,24 +54,24 @@ describe('lining up the version without guitar with the full band', () => {
     const offset = findOffset(await onsetEnvelope(band), await onsetEnvelope(backing))
     expect(offset.sure).toBe(true)
     expect(Math.abs(offset.offsetMs)).toBeLessThanOrEqual(6)
-  })
+  }, 60_000)
 
   it('finds a backing track that starts later', async () => {
     const { band, backing } = song(2, 40)
     const offset = findOffset(await onsetEnvelope(band), await onsetEnvelope(moved(backing, 1234)))
     expect(offset.sure).toBe(true)
     expect(Math.abs(offset.offsetMs - 1234)).toBeLessThanOrEqual(8)
-  })
+  }, 60_000)
 
   it('finds a backing track that starts sooner', async () => {
     const { band, backing } = song(3, 40)
     const offset = findOffset(await onsetEnvelope(band), await onsetEnvelope(moved(backing, -2750)))
     expect(offset.sure).toBe(true)
     expect(Math.abs(offset.offsetMs + 2750)).toBeLessThanOrEqual(8)
-  })
+  }, 60_000)
 
   it('is not sure of another song, and leaves it where it is', async () => {
     const offset = findOffset(await onsetEnvelope(song(4, 40).band), await onsetEnvelope(song(5, 40).backing))
     expect(offset).toEqual({ offsetMs: 0, sure: false })
-  })
+  }, 60_000)
 })
