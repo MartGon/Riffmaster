@@ -11,6 +11,13 @@ offline once a song has been opened.
 
 - **Playback:** tab and standard notation, tempo control, looping a selection of bars,
   section markers, a mixer with master and per-track volume, and muting tracks.
+- **Play along with the recording:** add an audio file of the song (MP3, M4A, WAV…) in
+  Sound and tuning. The app lines it up with the tab bar by bar on its own, and it then
+  plays in place of the tab's instruments: it follows the speed (without changing pitch),
+  loops, jumps and practice takes, and the metronome and count-in still work. Where the
+  line-up is off, move the whole recording by 20 ms steps, or tap the first beat of each
+  bar from any point. The file stays on the device; how it lines up syncs, and is used
+  wherever the same file is added.
 - **Tuning:** play a song on a guitar tuned differently from the tab, such as an
   E♭-standard song in E standard. The song sounds, is scored and is tuned for that many
   semitones up or down, while the frets in the tab stay the same.
@@ -38,7 +45,7 @@ offline once a song has been opened.
 - **Library:** songs are stored in the browser (IndexedDB), with their settings and
   practice history, and work offline.
 - **Back up and restore:** download the whole library (tabs, settings, lists, practice
-  history, routines and, if chosen, the recordings of takes) as one `.zip` file, and restore
+  history, routines and, if chosen, the songs' recordings and the recordings of takes) as one `.zip` file, and restore
   it in any browser. Restoring only adds what is missing and never replaces what is there.
   The tabs inside the file can also be unzipped and opened on their own.
 - **Sync (optional):** sign in to keep the library the same on several devices, through

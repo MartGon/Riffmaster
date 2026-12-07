@@ -3514,3 +3514,60 @@ kbd {
 .library-foot .app-version {
   margin-top: 0;
 }
+
+.backup-dialog .check {
+  display: flex;
+  margin: 6px 0;
+  white-space: normal;
+}
+
+/* The song's own recording, under the sound settings. */
+.recording-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.recording-controls h3 {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.recording-controls .check {
+  white-space: normal;
+}
+
+.recording-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.recording-error {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--danger-text);
+}
+
+.recording-dialog section + section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.recording-dialog h3 {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+}
+
+.recording-dialog .tap-button {
+  width: 100%;
+  min-height: 96px;
+  margin: 8px 0;
+  font-size: 1.3rem;
+  justify-content: center;
+}

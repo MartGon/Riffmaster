@@ -303,7 +303,7 @@ function scrollToPosition(api: alphaTab.AlphaTabApi, viewport: HTMLElement, rese
 }
 
 /** The audio context alphaTab plays through, if it has one yet. */
-function audioContextOf(api: alphaTab.AlphaTabApi): AudioContext | null {
+export function audioContextOf(api: alphaTab.AlphaTabApi): AudioContext | null {
   try {
     const output = api.player?.output as { context?: AudioContext | null } | undefined
     return output?.context ?? null
@@ -407,6 +407,8 @@ export function usePlayer() {
   }, [])
   // Settings of the song being loaded, applied once its score arrives.
   const pendingSettings = useRef<SongSettings | null>(null)
+  /** Every track silent, as while a recording of the song plays; the tracks' own mute is kept for afterwards. */
+  const instrumentsMuted = useRef(false)
   /** Bars of the current selection, so it can be drawn again on another track. */
   const selectedBars = useRef<{ first: number; last: number } | null>(null)
   /** Position and looping to keep when an edited version of the song replaces it. */
@@ -759,6 +761,7 @@ export function usePlayer() {
       const soloTracks = score.tracks.filter((t) => solo(t.index))
       if (mutedTracks.length > 0) api.changeTrackMute(mutedTracks, true)
       if (soloTracks.length > 0) api.changeTrackSolo(soloTracks, true)
+      if (instrumentsMuted.current) api.changeTrackMute(score.tracks, true)
       for (const track of score.tracks) api.changeTrackVolume([track], volume(track.index))
       if (pitch !== 0) applyPitch(api, score, pitch)
     }
@@ -1313,8 +1316,18 @@ export function usePlayer() {
         withApi((api) => {
           const track = findTrack(api, index)
           if (!track) return
-          api.changeTrackMute([track], muted)
+          if (!instrumentsMuted.current) api.changeTrackMute([track], muted)
           patchTrack(index, { muted })
+        }),
+      /** Silences every track, or gives each its own mute back; the metronome is not affected. */
+      setInstrumentsMuted: (muted: boolean) =>
+        withApi((api) => {
+          if (instrumentsMuted.current === muted) return
+          instrumentsMuted.current = muted
+          const score = api.score
+          if (!score) return
+          if (muted) api.changeTrackMute(score.tracks, true)
+          else for (const track of score.tracks) api.changeTrackMute([track], stateRef.current.tracks.find((t) => t.index === track.index)?.muted ?? false)
         }),
       setTrackSolo: (index: number, solo: boolean) =>
         withApi((api) => {

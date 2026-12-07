@@ -19,6 +19,8 @@ import { type LibraryKind, LibraryView } from './components/LibraryView'
 import { NewTabDialog } from './components/NewTabDialog'
 import { PedalDialog } from './components/PedalDialog'
 import { BackupDialog } from './components/BackupDialog'
+import { RecordingControls } from './components/RecordingControls'
+import { RecordingDialog } from './components/RecordingDialog'
 import { PlanBar } from './components/PlanBar'
 import { PlanCard } from './components/PlanCard'
 import { PracticePanel } from './components/PracticePanel'
@@ -55,7 +57,8 @@ import {
   saveSongPitch,
   saveSongSettings,
 } from './library/db'
-import type { Song, SongSettings, TakeRecord } from './library/types'
+import type { RecordingSettings, Song, SongSettings, TakeRecord } from './library/types'
+import { useRecording } from './recording/useRecording'
 import { useLibrary } from './library/useLibrary'
 import { completedSteps, type PlanStep } from './plan/plan'
 import { usePlan } from './plan/usePlan'
@@ -122,6 +125,8 @@ export default function App() {
   const library = useLibrary()
   /** The song open in the player, or null while the library is showing. */
   const [songId, setSongId] = useState<string | null>(null)
+  /** The recording settings of the song as it was opened; the recording hook keeps them from there. */
+  const [openedRecording, setOpenedRecording] = useState<RecordingSettings | undefined>(undefined)
   const plan = usePlan(library.songs)
   const refreshPlan = plan.refresh
   /** A routine followed instead of today's plan, chosen on this device. */
@@ -248,6 +253,7 @@ export default function App() {
   /** While lists are being saved, their buttons wait, as they work from the library as it was. */
   const [listSaving, setListSaving] = useState(false)
   const [pedalOpen, setPedalOpen] = useState(false)
+  const [lineUpOpen, setLineUpOpen] = useState(false)
   /** The backup dialog, with a backup file to restore if one was dropped on the app; false when closed. */
   const [backup, setBackup] = useState<{ file: File | null } | false>(false)
   const [pedalKeys, setPedalKeys] = useState<PedalKeys>(loadPedalKeys)
@@ -352,6 +358,7 @@ export default function App() {
       editor.actions.close()
       editor.actions.reset()
       editAfterLoad.current = edit
+      setOpenedRecording(stored.song.settings.recording)
       setSongId(stored.song.id)
       setTakes([])
       setHasOriginalFile(false)
@@ -483,35 +490,6 @@ export default function App() {
     }
   }, [actions, editor.actions, state.activeTrack, state.pitch, state.speed])
 
-  const settingsJson = ready
-    ? JSON.stringify({
-        // What the player changes by hand is kept; what a plan step set is not.
-        speed: planKeeps?.holdSpeed ? planKeeps.speed : state.speed,
-        trackIndex: planKeeps?.holdTrack ? planKeeps.trackIndex : state.activeTrack,
-        mutedTracks: state.tracks.filter((t) => t.muted).map((t) => t.index),
-        soloTracks: state.tracks.filter((t) => t.solo).map((t) => t.index),
-        volumes: Object.fromEntries(
-          state.tracks.filter((t) => t.volume !== 1).map((t) => [t.index, t.volume]),
-        ),
-        // Left out at 0, so songs saved before it existed are not rewritten.
-        ...(state.pitch !== 0 && { pitch: state.pitch }),
-        ...(Object.keys(state.setups).length > 0 && { setups: state.setups }),
-      } satisfies SongSettings)
-    : null
-  useEffect(() => {
-    if (!songId || !settingsJson) return
-    if (pendingSave.current) window.clearTimeout(pendingSave.current.timer)
-    pendingSave.current = {
-      id: songId,
-      json: settingsJson,
-      timer: window.setTimeout(flushSave, 400),
-    }
-  }, [songId, settingsJson, flushSave])
-  useEffect(() => {
-    window.addEventListener('pagehide', flushSave)
-    return () => window.removeEventListener('pagehide', flushSave)
-  }, [flushSave])
-
   // The speed trainer keeps hold of playback between its rounds as well.
   const listen = useListenBack(api, {
     masterVolume: state.masterVolume,
@@ -544,6 +522,49 @@ export default function App() {
 
   // A practice take or the speed trainer under way (measuring the delay needs the panel).
   const practising = practiceBusy && (practice.state.kind === 'practice' || practice.state.trainer.running)
+
+  // The song's own recording plays along, except where the tab holds still or another sound has the player.
+  const recording = useRecording({
+    api,
+    songId,
+    opened: openedRecording,
+    playing: state.isPlaying,
+    speed: state.speed,
+    masterVolume: state.masterVolume,
+    allowed: ready && !(practiceBusy && practice.state.way === 'wait') && !listeningTo && !editor.state.active,
+    setInstrumentsMuted: actions.setInstrumentsMuted,
+  })
+
+  const settingsJson = ready
+    ? JSON.stringify({
+        // What the player changes by hand is kept; what a plan step set is not.
+        speed: planKeeps?.holdSpeed ? planKeeps.speed : state.speed,
+        trackIndex: planKeeps?.holdTrack ? planKeeps.trackIndex : state.activeTrack,
+        mutedTracks: state.tracks.filter((t) => t.muted).map((t) => t.index),
+        soloTracks: state.tracks.filter((t) => t.solo).map((t) => t.index),
+        volumes: Object.fromEntries(
+          state.tracks.filter((t) => t.volume !== 1).map((t) => [t.index, t.volume]),
+        ),
+        // Left out at 0, so songs saved before it existed are not rewritten.
+        ...(state.pitch !== 0 && { pitch: state.pitch }),
+        ...(Object.keys(state.setups).length > 0 && { setups: state.setups }),
+        ...(recording.state.settings && { recording: recording.state.settings }),
+      } satisfies SongSettings)
+    : null
+  useEffect(() => {
+    if (!songId || !settingsJson) return
+    if (pendingSave.current) window.clearTimeout(pendingSave.current.timer)
+    pendingSave.current = {
+      id: songId,
+      json: settingsJson,
+      timer: window.setTimeout(flushSave, 400),
+    }
+  }, [songId, settingsJson, flushSave])
+  useEffect(() => {
+    window.addEventListener('pagehide', flushSave)
+    return () => window.removeEventListener('pagehide', flushSave)
+  }, [flushSave])
+
   // A phone held sideways gives the tab the whole screen while the song
   // plays, or a practice take runs: the bars at the top and bottom and the
   // practice panel step aside until it is paused or the take ends.
@@ -1126,6 +1147,7 @@ export default function App() {
         <aside ref={sidebar} className="sidebar" aria-label="Sections and tracks" inert={narrow && !tracksOpen}>
           {ready && (
             <SoundSettings
+              recording={!!(recording.state.info && recording.state.settings?.on)}
               masterVolume={state.masterVolume}
               pitch={state.pitch}
               track={activeTrack}
@@ -1159,6 +1181,17 @@ export default function App() {
                   disabled={practiceBusy || editor.state.active}
                 />
               )}
+              <RecordingControls
+                state={recording.state}
+                pitch={state.pitch}
+                disabled={practiceBusy || editor.state.active}
+                practising={practice.state.open}
+                onAdd={(file) => void recording.actions.add(file)}
+                onOn={recording.actions.setOn}
+                onVolume={recording.actions.setVolume}
+                onMuteTab={recording.actions.setMuteTab}
+                onOpenLineUp={() => setLineUpOpen(true)}
+              />
             </SoundSettings>
           )}
           {ready && state.sections.length > 0 && (
@@ -1472,6 +1505,25 @@ export default function App() {
             setLibraryList(name)
           }}
           onClose={() => setRenaming(null)}
+        />
+      )}
+
+      {lineUpOpen && ready && recording.state.info && (
+        <RecordingDialog
+          state={recording.state}
+          fromTick={state.currentTick}
+          fromBar={state.currentBar + 1}
+          onLineUp={() => void recording.actions.lineUp()}
+          onNudge={recording.actions.nudge}
+          onStartTapping={recording.actions.startTapping}
+          onTap={recording.actions.tap}
+          onStopTapping={recording.actions.stopTapping}
+          onReplace={(file) => void recording.actions.add(file)}
+          onRemove={() => {
+            setLineUpOpen(false)
+            void recording.actions.remove()
+          }}
+          onClose={() => setLineUpOpen(false)}
         />
       )}
 

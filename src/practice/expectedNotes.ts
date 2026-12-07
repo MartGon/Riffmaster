@@ -15,10 +15,11 @@ export interface TabNote extends ExpectedNote {
 const TICKS_PER_QUARTER = 960
 
 /**
- * Builds a function giving the time in milliseconds at which a playback tick
- * is reached at the written tempo, following every tempo change in the song.
+ * The song's time line at the written tempo, following every tempo change:
+ * the time in milliseconds at which a playback tick is reached, and the tick
+ * reached at a time.
  */
-export function buildTimeMap(lookup: TickLookup): (tick: number) => number {
+export function buildTimeline(lookup: TickLookup): { msAt: (tick: number) => number; tickAt: (ms: number) => number } {
   const changes: { tick: number; tempo: number }[] = []
   for (const bar of lookup.masterBars) {
     for (const change of bar.tempoChanges) changes.push({ tick: change.tick, tempo: change.tempo })
@@ -37,12 +38,28 @@ export function buildTimeMap(lookup: TickLookup): (tick: number) => number {
     const ms = last.ms + ((change.tick - last.tick) * 60000) / (last.tempo * TICKS_PER_QUARTER)
     segments.push({ tick: change.tick, tempo: change.tempo, ms })
   }
-  return (tick: number) => {
-    let index = segments.length - 1
-    while (index > 0 && segments[index].tick > tick) index--
-    const segment = segments[index]
-    return segment.ms + ((tick - segment.tick) * 60000) / (segment.tempo * TICKS_PER_QUARTER)
+  return {
+    msAt(tick: number) {
+      let index = segments.length - 1
+      while (index > 0 && segments[index].tick > tick) index--
+      const segment = segments[index]
+      return segment.ms + ((tick - segment.tick) * 60000) / (segment.tempo * TICKS_PER_QUARTER)
+    },
+    tickAt(ms: number) {
+      let index = segments.length - 1
+      while (index > 0 && segments[index].ms > ms) index--
+      const segment = segments[index]
+      return segment.tick + ((ms - segment.ms) * segment.tempo * TICKS_PER_QUARTER) / 60000
+    },
   }
+}
+
+/**
+ * Builds a function giving the time in milliseconds at which a playback tick
+ * is reached at the written tempo, following every tempo change in the song.
+ */
+export function buildTimeMap(lookup: TickLookup): (tick: number) => number {
+  return buildTimeline(lookup).msAt
 }
 
 /**

@@ -46,12 +46,13 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 const join = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? ''))
 
 /** "12 tabs, 340 takes and 2 routines", leaving out what there is none of. */
-function holds(summary: BackupSummary, recordings: boolean): string {
+function holds(summary: BackupSummary, recordings: boolean, songAudio: boolean): string {
   const parts = [
     count(summary.songs, 'tab', 'tabs'),
+    songAudio && summary.songAudio > 0 ? count(summary.songAudio, 'song recording', 'song recordings') : '',
     summary.takes > 0 ? count(summary.takes, 'practice take', 'practice takes') : '',
     summary.routines > 0 ? count(summary.routines, 'routine', 'routines') : '',
-    recordings && summary.recordings > 0 ? count(summary.recordings, 'recording', 'recordings') : '',
+    recordings && summary.recordings > 0 ? count(summary.recordings, 'recording of a take', 'recordings of takes') : '',
   ].filter(Boolean)
   return join(parts)
 }
@@ -59,9 +60,10 @@ function holds(summary: BackupSummary, recordings: boolean): string {
 function reportText(report: RestoreReport): string {
   const added = [
     report.songsAdded > 0 ? count(report.songsAdded, 'tab', 'tabs') : '',
+    report.songAudioAdded > 0 ? count(report.songAudioAdded, 'song recording', 'song recordings') : '',
     report.takesAdded > 0 ? count(report.takesAdded, 'practice take', 'practice takes') : '',
     report.routinesAdded > 0 ? count(report.routinesAdded, 'routine', 'routines') : '',
-    report.recordingsAdded > 0 ? count(report.recordingsAdded, 'recording', 'recordings') : '',
+    report.recordingsAdded > 0 ? count(report.recordingsAdded, 'recording of a take', 'recordings of takes') : '',
   ].filter(Boolean)
   const sentences = [added.length > 0 ? `Added ${join(added)}.` : 'Nothing was missing: everything in the backup is already here.']
   if (report.songsHere > 0 && added.length > 0) {
@@ -96,6 +98,7 @@ export function BackupDialog({ initialFile, onRestored, onClose }: Props) {
   const id = useId()
   const [summary, setSummary] = useState<BackupSummary | null>(null)
   const [withRecordings, setWithRecordings] = useState(true)
+  const [withSongAudio, setWithSongAudio] = useState(true)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<number | null>(lastBackup)
   const [restore, setRestore] = useState<RestoreState>({ step: 'none' })
@@ -129,7 +132,7 @@ export function BackupDialog({ initialFile, onRestored, onClose }: Props) {
     setSaving(true)
     try {
       const now = Date.now()
-      const { blob, name } = await makeBackup({ recordings: withRecordings }, now)
+      const { blob, name } = await makeBackup({ recordings: withRecordings, songAudio: withSongAudio }, now)
       downloadFile(name, blob, 'application/zip')
       rememberBackup(now)
       setSaved(now)
@@ -177,8 +180,15 @@ export function BackupDialog({ initialFile, onRestored, onClose }: Props) {
         </p>
         {summary && !empty && (
           <p className="backup-holds">
-            {holds(summary, withRecordings)} · {size(summary.tabBytes + (withRecordings ? summary.recordingBytes : 0))}
+            {holds(summary, withRecordings, withSongAudio)} ·{' '}
+            {size(summary.tabBytes + (withRecordings ? summary.recordingBytes : 0) + (withSongAudio ? summary.songAudioBytes : 0))}
           </p>
+        )}
+        {summary && summary.songAudio > 0 && (
+          <label className="check">
+            <input type="checkbox" checked={withSongAudio} disabled={busy} onChange={(event) => setWithSongAudio(event.target.checked)} />
+            Include recordings of songs ({size(summary.songAudioBytes)})
+          </label>
         )}
         {summary && summary.recordings > 0 && (
           <label className="check">
@@ -217,7 +227,7 @@ export function BackupDialog({ initialFile, onRestored, onClose }: Props) {
         {restore.step === 'ready' && (
           <p className="backup-holds" role="status">
             {restore.contents.createdAt > 0 ? `Backup from ${day(restore.contents.createdAt)}` : restore.name}:{' '}
-            {holds(restore.contents.summary, true)}.
+            {holds(restore.contents.summary, true, true)}.
           </p>
         )}
         {restore.step === 'done' && (

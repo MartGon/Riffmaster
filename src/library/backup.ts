@@ -3,6 +3,7 @@ import { clampSpeed } from '../lib/format'
 import { sha256 } from '../lib/ids'
 import { BUILD_VERSION } from '../lib/version'
 import { readZip, writeZip, ZipError, type ZipEntry, type ZipFile } from '../lib/zip'
+import { cleanRecordingSettings } from '../recording/settings'
 import { cleanRoutine } from '../routines/routine'
 import {
   db,
@@ -14,9 +15,10 @@ import {
   noteLocalChange,
   originalKey,
   saveRecording,
+  saveSongAudio,
 } from './db'
 import { listsOf, mergeLists, sameLists } from './lists'
-import type { BarTally, Routine, Song, SongSettings, TakeRecord, TakeRecording, TimingGroup, TimingTally } from './types'
+import type { BarTally, Routine, Song, SongAudioInfo, SongSettings, TakeRecord, TakeRecording, TimingGroup, TimingTally } from './types'
 
 /**
  * A backup of the library as one ZIP file: the tabs, as they are and as they
@@ -45,6 +47,14 @@ interface BackupRecording extends Omit<TakeRecording, 'wav'> {
   file: string
 }
 
+/** A song's own recording, to play along with. */
+interface BackupSongAudio {
+  songId: string
+  name: string
+  type: string
+  file: string
+}
+
 interface Manifest {
   format: typeof BACKUP_FORMAT
   version: number
@@ -54,6 +64,8 @@ interface Manifest {
   takes: TakeRecord[]
   routines: Routine[]
   recordings: BackupRecording[]
+  /** Missing in backups made before songs had recordings. */
+  songAudio: BackupSongAudio[]
   /** Best scores in Find the note, by game. */
   findNoteBest: Record<string, number>
 }
@@ -66,19 +78,25 @@ export interface BackupSummary {
   /** Size of the tabs, without the originals of edited ones. */
   tabBytes: number
   recordingBytes: number
+  /** Songs' own recordings, to play along with. */
+  songAudio: number
+  songAudioBytes: number
 }
 
 /** What a backup of the library would hold now. */
 export async function backupSummary(): Promise<BackupSummary> {
-  const tx = (await db()).transaction(['songs', 'takes', 'routines', 'recordings'])
+  const tx = (await db()).transaction(['songs', 'takes', 'routines', 'recordings', 'songAudio'])
   const songs = (await tx.objectStore('songs').getAll()).filter((song) => song.deletedAt === null)
   const live = new Set(songs.map((song) => song.id))
   const takes = (await tx.objectStore('takes').getAll()).filter((take) => live.has(take.songId))
   const takeIds = new Set(takes.map((take) => take.id))
   const routines = (await tx.objectStore('routines').getAll()).filter((routine) => routine.deletedAt === null)
   const recordings = (await tx.objectStore('recordings').getAll()).filter((info) => takeIds.has(info.takeId))
+  const audio = (await tx.objectStore('songAudio').getAll()).filter((info) => live.has(info.songId))
   await tx.done
   return {
+    songAudio: audio.length,
+    songAudioBytes: audio.reduce((sum, info) => sum + info.bytes, 0),
     songs: songs.length,
     takes: takes.length,
     routines: routines.length,
@@ -119,10 +137,10 @@ export function backupFileName(at: number): string {
   return `riffmaster-backup-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.zip`
 }
 
-/** Makes a backup of the library, with or without the recordings of takes. */
-export async function makeBackup(options: { recordings: boolean }, now = Date.now()): Promise<{ blob: Blob; name: string }> {
+/** Makes a backup of the library, with or without the recordings of takes and of songs. */
+export async function makeBackup(options: { recordings: boolean; songAudio: boolean }, now = Date.now()): Promise<{ blob: Blob; name: string }> {
   const database = await db()
-  const tx = database.transaction(['songs', 'files', 'takes', 'routines', 'recordings'])
+  const tx = database.transaction(['songs', 'files', 'takes', 'routines', 'recordings', 'songAudio'])
   const songs = (await tx.objectStore('songs').getAll())
     .filter((song) => song.deletedAt === null)
     .sort((a, b) => a.addedAt - b.addedAt || a.id.localeCompare(b.id))
@@ -150,6 +168,7 @@ export async function makeBackup(options: { recordings: boolean }, now = Date.no
   const takeIds = new Set(takes.map((take) => take.id))
   const routines = (await tx.objectStore('routines').getAll()).filter((routine) => routine.deletedAt === null)
   const infos = options.recordings ? (await tx.objectStore('recordings').getAll()).filter((info) => takeIds.has(info.takeId)) : []
+  const audioInfos: SongAudioInfo[] = options.songAudio ? (await tx.objectStore('songAudio').getAll()).filter((info) => live.has(info.songId)) : []
   await tx.done
 
   // The sound is read one recording at a time, outside the first transaction.
@@ -162,6 +181,15 @@ export async function makeBackup(options: { recordings: boolean }, now = Date.no
     recordings.push({ ...info, file })
   }
 
+  const songAudio: BackupSongAudio[] = []
+  for (const info of audioInfos) {
+    const data = await database.get('songAudioData', info.songId)
+    if (!data) continue
+    const file = uniqueName('songs', safeName(info.name, 'recording'), taken)
+    entries.push({ name: file, data })
+    songAudio.push({ songId: info.songId, name: info.name, type: info.type, file })
+  }
+
   const manifest: Manifest = {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -171,6 +199,7 @@ export async function makeBackup(options: { recordings: boolean }, now = Date.no
     takes,
     routines,
     recordings,
+    songAudio,
     findNoteBest: loadFindNote().best,
   }
   const json = new TextEncoder().encode(JSON.stringify(manifest, null, 1))
@@ -216,6 +245,8 @@ function cleanSettings(value: unknown): SongSettings {
   // The player checks both against the song when it opens it.
   if (Number.isInteger(settings.pitch) && settings.pitch !== 0) out.pitch = settings.pitch as number
   if (isObject(settings.setups)) out.setups = settings.setups as SongSettings['setups']
+  const recording = cleanRecordingSettings(settings.recording)
+  if (recording) out.recording = recording
   return out
 }
 
@@ -365,12 +396,18 @@ export async function readBackup(file: Blob, now = Date.now()): Promise<BackupCo
     return routine && routine.deletedAt === null ? [routine] : []
   })
   const recordings = list(raw.recordings).flatMap((item) => cleanRecording(item, files) ?? [])
+  const songAudio = list(raw.songAudio).flatMap((item): BackupSongAudio[] => {
+    if (!isObject(item)) return []
+    const songId = id(item.songId)
+    const file = typeof item.file === 'string' && files.has(item.file) ? item.file : null
+    return songId && file ? [{ songId, file, name: text(item.name, 300) || 'recording', type: text(item.type, 100) }] : []
+  })
   const findNoteBest: Record<string, number> = {}
   if (isObject(raw.findNoteBest)) {
     for (const [key, value] of Object.entries(raw.findNoteBest)) if (time(value) !== null) findNoteBest[key] = value as number
   }
   const createdAt = time(raw.createdAt) ?? 0
-  const manifest: Manifest = { format: BACKUP_FORMAT, version: raw.version, createdAt, app: text(raw.app, 64), songs, takes, routines, recordings, findNoteBest }
+  const manifest: Manifest = { format: BACKUP_FORMAT, version: raw.version, createdAt, app: text(raw.app, 64), songs, takes, routines, recordings, songAudio, findNoteBest }
   return {
     createdAt,
     manifest,
@@ -382,6 +419,8 @@ export async function readBackup(file: Blob, now = Date.now()): Promise<BackupCo
       recordings: recordings.length,
       tabBytes: songs.reduce((sum, song) => sum + song.size, 0),
       recordingBytes: recordings.reduce((sum, recording) => sum + files.get(recording.file)!.size, 0),
+      songAudio: songAudio.length,
+      songAudioBytes: songAudio.reduce((sum, audio) => sum + files.get(audio.file)!.size, 0),
     },
   }
 }
@@ -396,6 +435,8 @@ export interface RestoreReport {
   recordingsAdded: number
   /** Recordings left out, for want of room or because their take is not here. */
   recordingsLeftOut: number
+  /** Songs' own recordings added. */
+  songAudioAdded: number
   /** Titles of songs whose file in the backup could not be read. */
   damaged: string[]
 }
@@ -411,7 +452,7 @@ const movedTakeId = (takeId: string) => `${takeId}.m`
  */
 export async function restoreBackup(contents: BackupContents, now = Date.now()): Promise<RestoreReport> {
   const { manifest, files } = contents
-  const report: RestoreReport = { songsAdded: 0, songsHere: 0, takesAdded: 0, routinesAdded: 0, recordingsAdded: 0, recordingsLeftOut: 0, damaged: [] }
+  const report: RestoreReport = { songsAdded: 0, songsHere: 0, takesAdded: 0, routinesAdded: 0, recordingsAdded: 0, recordingsLeftOut: 0, songAudioAdded: 0, damaged: [] }
 
   // Files are read and checked before the transaction, which cannot wait for anything else.
   const prepared: { song: BackupSong; data: ArrayBuffer; original: ArrayBuffer | null }[] = []
@@ -490,6 +531,17 @@ export async function restoreBackup(contents: BackupContents, now = Date.now()):
   }
   await tx.done
 
+  // A song's own recording comes back where the song has none; its sound is read one at a time.
+  for (const audio of manifest.songAudio) {
+    const songId = songIds.get(audio.songId)
+    if (!songId || (await database.getKey('songAudio', songId)) !== undefined) continue
+    try {
+      await saveSongAudio(songId, { name: audio.name, type: audio.type, data: await files.get(audio.file)!.read() })
+      report.songAudioAdded++
+    } catch (error) {
+      if (!(error instanceof ZipError)) throw error
+    }
+  }
   report.recordingsAdded = await restoreRecordings(manifest.recordings, files, songIds, takeIds)
   report.recordingsLeftOut = manifest.recordings.length - report.recordingsAdded
 

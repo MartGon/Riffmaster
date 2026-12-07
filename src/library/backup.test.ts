@@ -17,6 +17,9 @@ import {
   openSong,
   resetConnection,
   saveEditedSong,
+  saveSongAudio,
+  songAudioData,
+  songAudioInfo,
   saveRecording,
   saveRoutine,
   saveSongLists,
@@ -95,19 +98,19 @@ describe('library backup', () => {
 
   it('sums up what a backup would hold', async () => {
     await fillLibrary()
-    expect(await backupSummary()).toEqual({ songs: 2, takes: 2, routines: 1, recordings: 1, tabBytes: 'Alpha edited'.length + 'Beta'.length, recordingBytes: 'RIFF sound'.length })
+    expect(await backupSummary()).toEqual({ songs: 2, takes: 2, routines: 1, recordings: 1, tabBytes: 'Alpha edited'.length + 'Beta'.length, recordingBytes: 'RIFF sound'.length, songAudio: 0, songAudioBytes: 0 })
   })
 
   it('restores everything on an empty device', async () => {
     const { alpha, beta, first, second } = await fillLibrary()
-    const { blob } = await makeBackup({ recordings: true }, 5000)
+    const { blob } = await makeBackup({ recordings: true, songAudio: true }, 5000)
 
     await freshDevice()
     const contents = await readBackup(blob)
     expect(contents.createdAt).toBe(5000)
     expect(contents.summary).toMatchObject({ songs: 2, takes: 2, routines: 1, recordings: 1 })
     const report = await restoreBackup(contents, 6000)
-    expect(report).toEqual({ songsAdded: 2, songsHere: 0, takesAdded: 2, routinesAdded: 1, recordingsAdded: 1, recordingsLeftOut: 0, damaged: [] })
+    expect(report).toEqual({ songsAdded: 2, songsHere: 0, takesAdded: 2, routinesAdded: 1, recordingsAdded: 1, recordingsLeftOut: 0, songAudioAdded: 0, damaged: [] })
 
     const songs = await listSongs()
     expect(songs.map((item) => item.id).sort()).toEqual([alpha.id, beta.id].sort())
@@ -126,9 +129,32 @@ describe('library backup', () => {
     expect(await outboxKeys()).toEqual([`routine:r1`, `song:${alpha.id}`, `song:${beta.id}`, `take:${first.id}`, `take:${second.id}`].sort())
   })
 
+  it("keeps a song's own recording, with how it lines up, where the song has none", async () => {
+    const { alpha, beta } = await fillLibrary()
+    await saveSongAudio(alpha.id, { name: 'Alpha (live).mp3', type: 'audio/mpeg', data: bytes('ID3 the band') })
+    const info = (await songAudioInfo(alpha.id))!
+    const recording = { hash: info.hash, anchors: [{ tick: 0, ms: 1200 }], source: 'auto' as const, on: true, volume: 0.8, muteTab: true }
+    await saveSongSettings(alpha.id, { ...(await openSong(alpha.id))!.song.settings, recording })
+    const { blob } = await makeBackup({ recordings: false, songAudio: true })
+    expect(text(await blob.arrayBuffer())).toContain('songs/Alpha (live).mp3')
+    const { blob: without } = await makeBackup({ recordings: false, songAudio: false })
+
+    await freshDevice()
+    const contents = await readBackup(blob)
+    expect(contents.summary).toMatchObject({ songAudio: 1, songAudioBytes: 'ID3 the band'.length })
+    expect((await restoreBackup(contents)).songAudioAdded).toBe(1)
+    expect(text((await songAudioData(alpha.id))!)).toBe('ID3 the band')
+    expect(await songAudioInfo(alpha.id)).toMatchObject({ name: 'Alpha (live).mp3', type: 'audio/mpeg', hash: info.hash })
+    expect((await openSong(alpha.id))!.song.settings.recording).toEqual(recording)
+    expect(await songAudioInfo(beta.id)).toBeUndefined()
+
+    await freshDevice()
+    expect((await readBackup(without)).summary.songAudio).toBe(0)
+  })
+
   it('leaves recordings out when asked to', async () => {
     await fillLibrary()
-    const { blob } = await makeBackup({ recordings: false })
+    const { blob } = await makeBackup({ recordings: false, songAudio: false })
     await freshDevice()
     const contents = await readBackup(blob)
     expect(contents.summary.recordings).toBe(0)
@@ -137,16 +163,16 @@ describe('library backup', () => {
 
   it('changes nothing when restored where it was made', async () => {
     await fillLibrary()
-    const { blob } = await makeBackup({ recordings: true })
+    const { blob } = await makeBackup({ recordings: true, songAudio: true })
     await clearOutbox()
     const report = await restoreBackup(await readBackup(blob))
-    expect(report).toEqual({ songsAdded: 0, songsHere: 2, takesAdded: 0, routinesAdded: 0, recordingsAdded: 0, recordingsLeftOut: 1, damaged: [] })
+    expect(report).toEqual({ songsAdded: 0, songsHere: 2, takesAdded: 0, routinesAdded: 0, recordingsAdded: 0, recordingsLeftOut: 1, songAudioAdded: 0, damaged: [] })
     expect(await outboxKeys()).toEqual([])
   })
 
   it('keeps a song that is already here under another id, and moves the history to it', async () => {
     const { alpha, second } = await fillLibrary()
-    const { blob } = await makeBackup({ recordings: true })
+    const { blob } = await makeBackup({ recordings: true, songAudio: true })
 
     await freshDevice()
     // The same file, added on this device on its own, on another list.
@@ -170,7 +196,7 @@ describe('library backup', () => {
 
   it('brings back a song and a routine removed since the backup', async () => {
     const { alpha } = await fillLibrary()
-    const { blob } = await makeBackup({ recordings: true })
+    const { blob } = await makeBackup({ recordings: true, songAudio: true })
     await deleteSong(alpha.id, 8000)
     await deleteRoutine('r1', 8000)
     await clearOutbox()
@@ -186,7 +212,7 @@ describe('library backup', () => {
 
   it('keeps a routine that is here as it is', async () => {
     const { alpha } = await fillLibrary()
-    const { blob } = await makeBackup({ recordings: false })
+    const { blob } = await makeBackup({ recordings: false, songAudio: false })
     await saveRoutine({ ...routine('r1', alpha.id, 9000), name: 'Changed here' })
     await restoreBackup(await readBackup(blob))
     expect((await listRoutines())[0].name).toBe('Changed here')
@@ -194,7 +220,7 @@ describe('library backup', () => {
 
   it('restores the other songs when one file in the backup is damaged', async () => {
     await fillLibrary()
-    const { blob } = await makeBackup({ recordings: false })
+    const { blob } = await makeBackup({ recordings: false, songAudio: false })
     const data = new Uint8Array(await blob.arrayBuffer())
     // The local header's name is followed straight by the tab's bytes. Searched as bytes:
     // decoded as text, the binary headers around it would shift the place.
@@ -253,7 +279,7 @@ describe('library backup', () => {
     await addSong({ ...song('Same', 'one'), fileName: 'song.gp' })
     await addSong({ ...song('Same', 'two'), fileName: 'song.gp' })
     await addSong({ ...song('Odd', 'three'), fileName: 'a/b:c?.gp' })
-    const { blob } = await makeBackup({ recordings: false })
+    const { blob } = await makeBackup({ recordings: false, songAudio: false })
     const names = text(await blob.arrayBuffer())
     expect(names).toContain('tabs/song.gp')
     expect(names).toContain('tabs/song (2).gp')

@@ -21,6 +21,40 @@ export interface SongSettings {
    * is shown in frets for that guitar; the sound is unchanged. Missing when none.
    */
   setups?: GuitarSetups
+  /** The song's own recording to play along with, and how it lines up with the tab. Missing when none was added. */
+  recording?: RecordingSettings
+}
+
+/**
+ * How a song's recording is played. The audio file stays on the device it
+ * was added on; these choices sync, and the anchors are used wherever the
+ * same file is added.
+ */
+export interface RecordingSettings {
+  /** SHA-256 of the audio file the anchors were made for. */
+  hash: string
+  /** Where ticks of the tab are heard in the recording, in ms; see recording/syncMap.ts. */
+  anchors: { tick: number; ms: number }[]
+  /** How the anchors were made: only the start set, lined up by the app, or tapped. */
+  source: 'start' | 'auto' | 'tapped'
+  /** Whether Play plays the recording. */
+  on: boolean
+  /** Its volume as a factor, 1 being as recorded. */
+  volume: number
+  /** Whether the tab's own instruments are silent while it plays. */
+  muteTab: boolean
+}
+
+/** A song's recording as kept on this device, without its sound. */
+export interface SongAudioInfo {
+  songId: string
+  /** The file's name when it was added. */
+  name: string
+  /** Its media type, such as audio/mpeg. */
+  type: string
+  hash: string
+  bytes: number
+  addedAt: number
 }
 
 export const defaultSongSettings: SongSettings = {

@@ -1,4 +1,4 @@
-import { db, forgetRecordings, markRoutine, markSong, moveRecordings, markTake, originalKey, type Pending } from './db'
+import { db, forgetRecordings, forgetSongAudio, markRoutine, markSong, moveRecordings, moveSongAudio, markTake, originalKey, type Pending } from './db'
 import type { Routine, Song, TakeRecord } from './types'
 import { cleanRoutine } from '../routines/routine'
 import { mergeLists, sameLists } from './lists'
@@ -159,7 +159,7 @@ export async function applyRemoteSong(
   const data = live ? ((await localFile(remote.hash)) ?? (await download(remote.hash))) : undefined
 
   // Recordings, kept on this device only, move or go with the takes, in the same step.
-  const tx = database.transaction(['songs', 'files', 'takes', 'outbox', 'recordings', 'recordingAudio'], 'readwrite')
+  const tx = database.transaction(['songs', 'files', 'takes', 'outbox', 'recordings', 'recordingAudio', 'songAudio', 'songAudioData'], 'readwrite')
   const songs = tx.objectStore('songs')
   const files = tx.objectStore('files')
   const takes = tx.objectStore('takes')
@@ -209,6 +209,7 @@ export async function applyRemoteSong(
       await files.delete(originalKey(twin.id))
       await moveTakes(takes, outbox, twin.id, remote.id)
       await moveRecordings(tx, twin.id, remote.id, movedTakeId)
+      await moveSongAudio(tx, twin.id, remote.id)
       const lists = mergeLists(remote, twin)
       const changedLists = !sameLists(lists, remote.lists)
       await songs.put({
@@ -234,8 +235,10 @@ export async function applyRemoteSong(
     if (remote.mergedInto) {
       await moveTakes(takes, outbox, remote.id, remote.mergedInto)
       await moveRecordings(tx, remote.id, remote.mergedInto, movedTakeId)
+      await moveSongAudio(tx, remote.id, remote.mergedInto)
     } else {
       await forgetRecordings(tx, remote.id)
+      await forgetSongAudio(tx, remote.id)
       for (const take of await takes.index('songId').getAll(remote.id)) {
         await takes.delete(take.id)
         await markTake(outbox, take)
