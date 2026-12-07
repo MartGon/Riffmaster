@@ -526,6 +526,10 @@ export default function App() {
     if (listeningTo && (practiceBusy || !ready || editor.state.active || !practice.state.open)) stopListening()
   }, [editor.state.active, listeningTo, practice.state.open, practiceBusy, ready, stopListening])
   useEffect(() => stopListening, [songId, state.activeTrack, stopListening])
+  // A click on the tab then only moves the position: the take or listening goes its own way.
+  const othersPlaying = practiceBusy || listeningTo !== null || editor.state.active
+  const setOthersPlaying = actions.setOthersPlaying
+  useEffect(() => setOthersPlaying(othersPlaying), [othersPlaying, setOthersPlaying])
 
   // A practice take or the speed trainer under way (measuring the delay needs the panel).
   const practising = practiceBusy && (practice.state.kind === 'practice' || practice.state.trainer.running)

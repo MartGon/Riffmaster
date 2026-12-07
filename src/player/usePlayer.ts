@@ -202,6 +202,27 @@ function countInStart(api: alphaTab.AlphaTabApi): number | null {
   return tick - start > 4 ? start : null
 }
 
+/**
+ * Start of the bar of a clicked beat, kept inside the playback range (the
+ * selection, while a run-up widens it), as alphaTab keeps its own seeks.
+ */
+function clickedBarStart(
+  api: alphaTab.AlphaTabApi,
+  beat: alphaTab.model.Beat,
+  selected: { startTick: number; endTick: number } | null,
+): number | null {
+  const lookup = api.tickCache
+  if (!lookup) return null
+  const range = selected ?? api.playbackRange
+  let tick =
+    lookup.getMasterBarStart(beat.voice.bar.masterBar) +
+    (lookup.getRelativeBeatPlaybackRange(beat)?.startTick ?? beat.playbackStart)
+  // The bar before a selection plays only as its run-up.
+  if (range) tick = Math.min(Math.max(tick, range.startTick), range.endTick - 1)
+  const bar = barStartAt(lookup, tick)
+  return bar === null ? null : Math.max(bar, range?.startTick ?? 0)
+}
+
 /** First beat of bar `first` and last beat of bar `last` of a track, to highlight those bars. */
 function barsBeats(track: alphaTab.model.Track | undefined, first: number, last: number) {
   const bars = track?.staves[0]?.bars
@@ -388,6 +409,10 @@ export function usePlayer() {
   const countingInNow = useRef(false)
   /** Set while a count-in is being started over; a press of Play or Stop meanwhile calls it off. */
   const recounting = useRef(false)
+  /** Set while Play starts a count-in over: it counts in even partway through selected bars. */
+  const countAnyway = useRef(false)
+  /** A take, listening back or the editor owns the player; a click on the tab only moves it. */
+  const othersPlaying = useRef(false)
   /** The selection, while playback is widened to run up to it from the bar before. */
   const leadIn = useRef<{ startTick: number; endTick: number } | null>(null)
   /** The count-in's volume while a run-up starts without its clicks; put back once it plays. */
@@ -449,7 +474,11 @@ export function usePlayer() {
    */
   const [picking, setPicking] = useState<{ first: number | null } | null>(null)
   const pickingRef = useRef(picking)
-  const actionsRef = useRef<{ selectBars: (first: number, last: number, loop: boolean) => void; playPause: () => void } | null>(null)
+  const actionsRef = useRef<{
+    selectBars: (first: number, last: number, loop: boolean) => void
+    playPause: () => void
+    countInFrom: (tick: number) => void
+  } | null>(null)
   useEffect(() => {
     pickingRef.current = picking
   })
@@ -978,11 +1007,29 @@ export function usePlayer() {
       trimSelection(api, element, args.highlightBlocks)
       if (!snapping) highlight = args
     })
-    api.beatMouseUp.on(() => {
+    // A click on the tab while the song plays with a count-in starts it again
+    // from the bar clicked, counted in again. alphaTab is kept from moving
+    // there itself, which would play on from the beat clicked for a moment.
+    let countClick = false
+    api.beatMouseDown.on(() => {
+      countClick =
+        api.playerState === alphaTab.synth.PlayerState.Playing &&
+        stateRef.current.countIn !== 'off' &&
+        !othersPlaying.current
+      api.settings.player.enableSeekToClick = !countClick
+    })
+    api.beatMouseUp.on((beat) => {
       const selection = highlight
       highlight = null
-      if (!selection?.startBeat || !selection.endBeat) return
-      if (selection.startBeat === selection.endBeat) return
+      const counting = countClick
+      countClick = false
+      api.settings.player.enableSeekToClick = true
+      const dragged = selection?.startBeat && selection.endBeat && selection.startBeat !== selection.endBeat
+      if (!dragged || !selection.startBeat || !selection.endBeat) {
+        const tick = beat && counting ? clickedBarStart(api, beat, leadIn.current) : null
+        if (tick !== null) actionsRef.current?.countInFrom(tick)
+        return
+      }
       const { start, end } = snapSelectionToBars(selection.startBeat, selection.endBeat)
       selectedBars.current = { first: start.voice.bar.index, last: end.voice.bar.index }
       leadIn.current = null
@@ -1104,12 +1151,14 @@ export function usePlayer() {
       if (stateRef.current.countIn !== 'bar' || !range || !lookup || leadIn.current) return false
       const first = leadInStart(lookup, range.startTick)
       if (first === null) return false
-      if (startingPlay.current) return true
-      startingPlay.current = true
       const selected = { startTick: range.startTick, endTick: range.endTick }
       const tick = api.tickPosition
       // Resumed partway through the selection it goes on from there. The bar before takes the place of the clicks.
       const inside = tick > selected.startTick + 4 && tick < selected.endTick
+      // Started over there (a click on a bar while playing), it is counted in with clicks.
+      if (inside && countAnyway.current) return false
+      if (startingPlay.current) return true
+      startingPlay.current = true
       const from = inside ? tick : first
       leadIn.current = selected
       clicksHeld.current = api.countInVolume
@@ -1136,7 +1185,11 @@ export function usePlayer() {
         startingPlay.current = false
         const goOn = recounting.current
         recounting.current = false
-        if (goOn && apiRef.current === api && api.playerState !== alphaTab.synth.PlayerState.Playing) actionsRef.current?.playPause()
+        if (goOn && apiRef.current === api && api.playerState !== alphaTab.synth.PlayerState.Playing) {
+          countAnyway.current = true
+          actionsRef.current?.playPause()
+          countAnyway.current = false
+        }
       })
     }
 
@@ -1246,6 +1299,12 @@ export function usePlayer() {
           if (api.playerState !== alphaTab.synth.PlayerState.Playing) releaseLeadIn()
         }),
       releaseLeadIn,
+      /** Starts again from `tick` with a new count-in; playing, it stops first. */
+      countInFrom: (tick: number) => withApi((api) => recount(api, tick)),
+      /** Whether something else plays the song now (a take, listening back, the editor). */
+      setOthersPlaying: (busy: boolean) => {
+        othersPlaying.current = busy
+      },
       holdRange: (held: { range: { startTick: number; endTick: number } | null } | null) => {
         heldRange.current = held
       },
