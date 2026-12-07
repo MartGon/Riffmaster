@@ -209,10 +209,10 @@ export function LibraryView({
             <div className="chip-group" role="group" aria-label="Show">
               {(
                 [
-                  ['songs', 'Songs', inList.length - exercises],
-                  ['exercises', 'Exercises', exercises],
+                  ['songs', 'Songs', inList.length - exercises, 'notation'],
+                  ['exercises', 'Exercises', exercises, 'exercise'],
                 ] as const
-              ).map(([value, label, count]) => {
+              ).map(([value, label, count, icon]) => {
                 const other = value === 'songs' ? 'exercises' : 'songs'
                 // Both ticked is everything; one of them always stays ticked.
                 const on = kind !== other
@@ -227,6 +227,8 @@ export function LibraryView({
                         onShowKind(on ? other : 'all')
                       }}
                     />
+                    {/* The same mark as the kind's rows in the list below. */}
+                    <Icon name={icon} size={16} />
                     {label} <span className="list-count">{count}</span>
                   </label>
                 )
