@@ -370,7 +370,8 @@ button:disabled {
   margin: 0;
 }
 
-.sidebar-jump {
+.sidebar-jump,
+.sidebar-fold {
   display: block;
   width: 100%;
   padding: 0;
@@ -381,14 +382,39 @@ button:disabled {
   letter-spacing: inherit;
   text-transform: inherit;
   text-align: left;
+  cursor: pointer;
 }
 
-.sidebar-jump svg {
+.sidebar-jump svg,
+.sidebar-fold svg,
+.sidebar summary > svg {
   vertical-align: -2px;
+  transition: transform 0.15s ease;
 }
 
-.sidebar-jump:hover {
+/* Folded: the arrow points at the heading's name, not down into the list. */
+.sidebar-jump[aria-expanded='false'] svg,
+.sidebar-fold[aria-expanded='false'] svg,
+.sidebar details:not([open]) > summary > svg {
+  transform: rotate(-90deg);
+}
+
+/* The folds in the panel show the same arrow as its headings, in place of the browser's triangle. */
+.sidebar summary {
+  list-style: none;
+}
+
+.sidebar summary::-webkit-details-marker {
+  display: none;
+}
+
+.sidebar-jump:hover,
+.sidebar-fold:hover {
   color: var(--accent);
+}
+
+.sidebar-fold {
+  padding: 4px 0;
 }
 
 .sidebar-now {
@@ -420,15 +446,19 @@ button:disabled {
   border-bottom: none;
 }
 
+/* A heading like Sections and Tracks below it. */
 .sound-settings > summary {
   padding: 4px 8px;
-  border-radius: 8px;
-  font-size: 0.85rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
   cursor: pointer;
 }
 
 .sound-settings > summary:hover {
-  background: var(--surface-2);
+  color: var(--accent);
 }
 
 .sound-settings[open] > summary {
@@ -437,8 +467,10 @@ button:disabled {
 
 .sound-said {
   display: block;
-  padding-left: 14px;
   font-size: 0.8rem;
+  font-weight: normal;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--accent);
 }
 
@@ -485,6 +517,10 @@ button:disabled {
   .sidebar-head .toggle {
     min-height: 38px;
     padding-inline: 12px;
+  }
+
+  .sidebar-fold {
+    padding-block: 10px;
   }
 }
 
@@ -547,7 +583,8 @@ button:disabled {
   background: var(--surface-2);
 }
 
-.tracks-toggle {
+/* On a wide screen the panel can be put away, giving the tab its room. */
+.app.sidebar-hidden .sidebar {
   display: none;
 }
 
@@ -1972,10 +2009,6 @@ input[type='range'] {
 /* Narrow screens: the track list becomes a slide-over panel. */
 
 @media (max-width: 800px), (max-height: 500px) {
-  .tracks-toggle {
-    display: inline-flex;
-  }
-
   .topbar .button-label {
     display: none;
   }

@@ -14,6 +14,11 @@ export interface Prefs {
   showSound: boolean
   /** The volume of each track is shown. */
   showVolumes: boolean
+  /** On a wide screen, the panel beside the tab is shown. */
+  showSidebar: boolean
+  /** In that panel, the sections and the tracks are unfolded. */
+  showSections: boolean
+  showTrackList: boolean
 }
 
 const KEY = 'riffmaster.prefs'
@@ -30,6 +35,9 @@ const defaults: Prefs = {
   leadIn: false,
   showSound: false,
   showVolumes: false,
+  showSidebar: true,
+  showSections: true,
+  showTrackList: true,
 }
 
 export function loadPrefs(): Prefs {
@@ -48,6 +56,9 @@ export function loadPrefs(): Prefs {
       leadIn: stored.leadIn === true,
       showSound: stored.showSound === true,
       showVolumes: stored.showVolumes === true,
+      showSidebar: stored.showSidebar !== false,
+      showSections: stored.showSections !== false,
+      showTrackList: stored.showTrackList !== false,
     }
   } catch {
     return { ...defaults }

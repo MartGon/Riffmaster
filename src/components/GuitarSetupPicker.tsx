@@ -2,6 +2,7 @@ import { useId, useRef } from 'react'
 import { cleanSetup, type GuitarSetup, MAX_CAPO, MAX_STRING_SHIFT } from '../player/guitarSetup'
 import type { TrackInfo } from '../player/usePlayer'
 import { pitchClassName } from '../tuner/tuning'
+import { Icon } from './Icon'
 
 interface Props {
   track: TrackInfo
@@ -47,7 +48,9 @@ export function GuitarSetupPicker({ track, pitch, setup, onChange, disabled = fa
         </select>
       </label>
       <details className="string-tuning" open={retuned || undefined}>
-        <summary ref={summary}>{retuned ? 'Strings retuned' : 'Retune single strings'}</summary>
+        <summary ref={summary}>
+          {retuned ? 'Strings retuned' : 'Retune single strings'} <Icon name="down" size={12} />
+        </summary>
         <div className="string-rows" role="group" aria-labelledby={`${id}-strings`}>
           <span id={`${id}-strings`} className="visually-hidden">
             Single strings

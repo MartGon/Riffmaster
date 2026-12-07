@@ -37,6 +37,7 @@ import { onFilesOpened, receiveShared, takeSharedBatch } from './lib/incoming'
 import { clampSpeed } from './lib/format'
 import { isControlKey, loadPedalKeys, nextSection, pedalKeyAction, type PedalKeys, savePedalKeys } from './lib/pedal'
 import { loadPrefs, MAX_VOLUME, savePrefs } from './lib/prefs'
+import { sectionAtBar } from './lib/sections'
 import { useWakeLock } from './lib/wakeLock'
 import { useEditor } from './editor/useEditor'
 import { buildExercise, EXERCISES, initialValues } from './exercises/catalogue'
@@ -278,6 +279,12 @@ export default function App() {
   const tuner = useTuner(guitarTuning)
   const [fretboardOpen, setFretboardOpen] = useState(() => loadPrefs().showFretboard)
   const [volumesShown, setVolumesShown] = useState(() => loadPrefs().showVolumes)
+  // The panel beside the tab on a wide screen, and the parts of it that fold.
+  const [sidebarShown, setSidebarShown] = useState(() => loadPrefs().showSidebar)
+  const [sectionsShown, setSectionsShown] = useState(() => loadPrefs().showSections)
+  const [trackListShown, setTrackListShown] = useState(() => loadPrefs().showTrackList)
+  /** Whether the first track was in sight when the Tracks heading was pressed. */
+  const trackSightAtPress = useRef<boolean | null>(null)
   const [fingeringOn, setFingeringOn] = useState(() => loadPrefs().showFingering)
   const fingersRef = useRef<HTMLDivElement>(null)
   const fingerings = useFingering(api, fingersRef, fingeringOn && songId !== null)
@@ -634,7 +641,19 @@ export default function App() {
     const tracks = sidebar.current?.querySelector('.tracks')
     return !!tracks && tracks.getBoundingClientRect().top >= sidebar.current!.getBoundingClientRect().bottom - 20
   }
+  const unfoldTracks = () => {
+    setTrackListShown(true)
+    savePrefs({ showTrackList: true })
+    // Once they are in the page.
+    requestAnimationFrame(showTracks)
+  }
   const toggleVolumes = () => {
+    if (!trackListShown) {
+      unfoldTracks()
+      setVolumesShown(true)
+      savePrefs({ showVolumes: true })
+      return
+    }
     // Pressed under a long list of sections, the volumes are out of sight: they are gone to.
     const hidden = tracksHidden()
     if (!volumesShown || hidden) showTracks()
@@ -642,6 +661,41 @@ export default function App() {
     setVolumesShown(!volumesShown)
     savePrefs({ showVolumes: !volumesShown })
   }
+  /** Whether the first track can be seen whole, clear of the heading that stays in sight. */
+  const firstTrackInSight = () => {
+    const list = sidebar.current
+    const row = list?.querySelector('.track')
+    const head = list?.querySelector('.sidebar-head')
+    if (!list || !row || !head) return false
+    const box = row.getBoundingClientRect()
+    const area = list.getBoundingClientRect()
+    const heading = head.getBoundingClientRect()
+    const inside = box.top >= area.top - 1 && box.bottom <= area.bottom + 1
+    // The heading can be stuck over the list, at its top or its bottom.
+    return inside && (box.bottom <= heading.top + 1 || box.top >= heading.bottom - 1)
+  }
+  /** Folds the tracks away, or unfolds them; not in sight below the sections, they are gone to instead. */
+  const toggleTrackList = () => {
+    // Pressed with a pointer, as it was seen then: focusing the heading can scroll the list before the click.
+    const inSight = trackSightAtPress.current ?? firstTrackInSight()
+    trackSightAtPress.current = null
+    if (!trackListShown) return unfoldTracks()
+    if (!inSight) return showTracks()
+    setTrackListShown(false)
+    savePrefs({ showTrackList: false })
+  }
+  const toggleSections = () => {
+    setSectionsShown(!sectionsShown)
+    savePrefs({ showSections: !sectionsShown })
+  }
+  /** On a phone the panel slides over the tab; on a wide screen it is beside it, and can be put away. */
+  const toggleSidebar = () => {
+    if (narrow) return setTracksOpen((isOpen) => !isOpen)
+    setSidebarShown(!sidebarShown)
+    savePrefs({ showSidebar: !sidebarShown })
+  }
+  const sidebarOpen = narrow ? tracksOpen : sidebarShown
+  const currentSection = sectionAtBar(state.sections, state.currentBar)
 
   const toggleFingering = () => {
     setFingeringOn((on) => {
@@ -1001,7 +1055,11 @@ export default function App() {
   const message = notice ?? (inPlayer ? state.error : null)
 
   return (
-    <div className={['app', tracksOpen ? 'tracks-open' : '', immersive ? 'immersive' : ''].filter(Boolean).join(' ')}>
+    <div
+      className={['app', tracksOpen ? 'tracks-open' : '', !narrow && !sidebarShown ? 'sidebar-hidden' : '', immersive ? 'immersive' : '']
+        .filter(Boolean)
+        .join(' ')}
+    >
       <header className="topbar">
         {inPlayer ? (
           <>
@@ -1014,9 +1072,9 @@ export default function App() {
                 type="button"
                 className="icon-button tracks-toggle"
                 aria-label="Sections and tracks"
-                title="Sections and tracks"
-                aria-expanded={tracksOpen}
-                onClick={() => setTracksOpen((isOpen) => !isOpen)}
+                title={sidebarOpen ? 'Hide the panel with the sound, sections and tracks' : 'Show the sound, sections and tracks'}
+                aria-expanded={sidebarOpen}
+                onClick={toggleSidebar}
               >
                 <Icon name="tracks" />
               </button>
@@ -1144,7 +1202,7 @@ export default function App() {
         inert={!inPlayer}
       >
         {/* Slid out of view on a narrow screen, the list must not take keyboard focus either. */}
-        <aside ref={sidebar} className="sidebar" aria-label="Sections and tracks" inert={narrow && !tracksOpen}>
+        <aside ref={sidebar} className="sidebar" aria-label="Sections and tracks" inert={!sidebarOpen}>
           {ready && (
             <SoundSettings
               recording={recording.state.info && recording.state.settings?.on ? recording.part : null}
@@ -1198,20 +1256,27 @@ export default function App() {
           )}
           {ready && state.sections.length > 0 && (
             <>
-              <h2>Sections</h2>
-              <SectionList
-                sections={state.sections}
-                currentBar={state.currentBar}
-                locked={practiceBusy}
-                onJump={(section) => {
-                  actions.jumpToBar(section.startBar)
-                  setTracksOpen(false)
-                }}
-                onLoop={(section) => {
-                  actions.selectBars(section.startBar, section.endBar, true)
-                  setTracksOpen(false)
-                }}
-              />
+              <h2>
+                <button type="button" className="sidebar-fold" aria-expanded={sectionsShown} onClick={toggleSections}>
+                  Sections <Icon name="down" size={12} />
+                  {!sectionsShown && currentSection >= 0 && <span className="sidebar-now">{state.sections[currentSection].name}</span>}
+                </button>
+              </h2>
+              {sectionsShown && (
+                <SectionList
+                  sections={state.sections}
+                  currentBar={state.currentBar}
+                  locked={practiceBusy}
+                  onJump={(section) => {
+                    actions.jumpToBar(section.startBar)
+                    setTracksOpen(false)
+                  }}
+                  onLoop={(section) => {
+                    actions.selectBars(section.startBar, section.endBar, true)
+                    setTracksOpen(false)
+                  }}
+                />
+              )}
             </>
           )}
           {ready && (
@@ -1222,8 +1287,12 @@ export default function App() {
                   <button
                     type="button"
                     className="sidebar-jump"
-                    title={`Go to the tracks. Shown: ${activeTrack?.label ?? 'none'}`}
-                    onClick={showTracks}
+                    aria-expanded={trackListShown}
+                    title={`${trackListShown ? 'Fold the tracks away' : 'Show the tracks'}. Shown: ${activeTrack?.label ?? 'none'}`}
+                    onPointerDown={() => {
+                      trackSightAtPress.current = firstTrackInSight()
+                    }}
+                    onClick={toggleTrackList}
                   >
                     Tracks <Icon name="down" size={12} />
                     {activeTrack && <span className="sidebar-now">{activeTrack.label}</span>}
@@ -1233,14 +1302,16 @@ export default function App() {
                   Volumes
                 </button>
               </div>
-              <TrackList
-                tracks={state.tracks}
-                activeTrack={state.activeTrack}
-                actions={actions}
-                locked={practiceBusy}
-                volumes={volumesShown}
-                onPick={() => setTracksOpen(false)}
-              />
+              {trackListShown && (
+                <TrackList
+                  tracks={state.tracks}
+                  activeTrack={state.activeTrack}
+                  actions={actions}
+                  locked={practiceBusy}
+                  volumes={volumesShown}
+                  onPick={() => setTracksOpen(false)}
+                />
+              )}
             </>
           )}
         </aside>

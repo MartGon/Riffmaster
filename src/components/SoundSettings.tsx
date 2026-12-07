@@ -3,6 +3,7 @@ import { semitones } from '../lib/format'
 import { loadPrefs, savePrefs } from '../lib/prefs'
 import type { TrackInfo } from '../player/usePlayer'
 import { tuningName } from '../tuner/tuning'
+import { Icon } from './Icon'
 
 interface Props {
   /** Whether the song's own recording plays, and which. */
@@ -42,7 +43,7 @@ export function SoundSettings({ recording, masterVolume, pitch, track, setup, ch
       }}
     >
       <summary>
-        Sound and tuning
+        Sound and tuning <Icon name="down" size={12} />
         {said.length > 0 && <span className="sound-said">{said.join(', ')}</span>}
       </summary>
       {children}

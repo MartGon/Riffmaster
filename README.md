@@ -10,7 +10,9 @@ offline once a song has been opened.
 ## Features
 
 - **Playback:** tab and standard notation, tempo control, looping a selection of bars,
-  section markers, a mixer with master and per-track volume, and muting tracks.
+  section markers, a mixer with master and per-track volume, and muting tracks. The panel
+  beside the tab (sound, sections, tracks) folds part by part, and ☰ puts it away to give
+  the tab the whole width.
 - **Play along with the recording:** add an audio file of the song (MP3, M4A, WAV…) in
   Sound and tuning. The app lines it up with the tab bar by bar on its own, and it then
   plays in place of the tab's instruments: it follows the speed (without changing pitch),
