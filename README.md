@@ -18,6 +18,10 @@ offline once a song has been opened.
   line-up is off, move the whole recording by 20 ms steps, or tap the first beat of each
   bar from any point. The file stays on the device; how it lines up syncs, and is used
   wherever the same file is added.
+- **Without guitar:** add a version of the recording with the guitar taken out, and play
+  the part yourself over the band. It reuses the recording's line-up; the app finds by
+  itself how the two files line up, so a backing track that starts sooner or later works
+  too. `npm run separate -- song.mp3` makes one on your computer (see below).
 - **Tuning:** play a song on a guitar tuned differently from the tab, such as an
   E♭-standard song in E standard. The song sounds, is scored and is tuned for that many
   semitones up or down, while the frets in the tab stay the same.
@@ -143,6 +147,26 @@ in place of today's plan; each device keeps its own choice. It is followed just 
 plan: a take that covers a step's bars ticks it off for the day, and the routine can be
 deleted from the card.
 
+### Taking the guitar out of a recording (optional)
+
+To play the guitar part over the band, RiffMaster can play a version of the song's
+recording with the guitar taken out. A script makes one on your computer with
+[Demucs](https://github.com/facebookresearch/demucs) (the six-part `htdemucs_6s` model,
+which has a guitar part), on the CPU:
+
+```bash
+npm run separate:setup                  # once: Python environment in .demucs/, about 1 GB
+npm run separate -- "Californication.mp3"
+```
+
+It writes `Californication (no guitar).mp3` beside the file, of the same length and timing,
+in about 0.8 s per second of music on an 8-thread CPU (the model, about 55 MB, downloads on
+the first run).
+In the app, open the song with its recording and choose **Add a version without guitar…**
+under Sound and tuning, then switch **Without guitar** on or off. The separation is not
+perfect: some guitar may remain, and other instruments in the guitar's range can lose a little.
+Needs Python 3 and ffmpeg.
+
 ## Scripts
 
 | Command | What it does |
@@ -155,6 +179,8 @@ deleted from the card.
 | `npm run lint` | Lint (oxlint) |
 | `npm run sounds:setup` | Downloads the larger sound bank |
 | `npm run phone:setup` | Creates certificates for HTTPS on the local network |
+| `npm run separate:setup` | Once: a Python environment with Demucs in `.demucs/` (about 1 GB; needs Python 3 and ffmpeg) |
+| `npm run separate -- <files>` | Takes the guitar out of recordings: writes `<name> (no guitar).mp3` beside each. `--format m4a\|flac\|wav\|ogg`, `--out <file>`, `--guitar` also writes the guitar alone, `--best` is slower and a little cleaner |
 | `npm run mcp:login`, `npm run mcp` | Signs the MCP server in; runs it (Claude starts it itself) |
 | `npm run dev:phone`, `npm run preview:phone` | The two servers above, over HTTPS for a phone |
 

@@ -1,5 +1,5 @@
-import { useRef } from 'react'
-import { AUDIO_ACCEPT, lineUpText } from '../recording/describe'
+import { type RefObject, useRef } from 'react'
+import { AUDIO_ACCEPT, lineUpText, SEPARATE_COMMAND } from '../recording/describe'
 import type { RecordingState } from '../recording/useRecording'
 
 interface Props {
@@ -13,26 +13,36 @@ interface Props {
   onOn: (on: boolean) => void
   onVolume: (volume: number) => void
   onMuteTab: (mute: boolean) => void
+  onAddBacking: (file: File) => void
+  onBacking: (backing: boolean) => void
   onOpenLineUp: () => void
 }
 
-/** The song's own recording, beside the tab's sound: add one, switch it on, its volume and the tab's. */
-export function RecordingControls({ state, pitch, disabled, practising, onAdd, onOn, onVolume, onMuteTab, onOpenLineUp }: Props) {
-  const picker = useRef<HTMLInputElement>(null)
-  const { info, settings, busy } = state
-  const input = (
+/** A hidden file picker for audio, opened by a button beside it. */
+function AudioPicker({ picker, label, onFile }: { picker: RefObject<HTMLInputElement | null>; label: string; onFile: (file: File) => void }) {
+  return (
     <input
       ref={picker}
+      aria-label={label}
       type="file"
       accept={AUDIO_ACCEPT}
       hidden
       onChange={(event) => {
         const file = event.target.files?.[0]
         event.target.value = ''
-        if (file) onAdd(file)
+        if (file) onFile(file)
       }}
     />
   )
+}
+
+/** The song's own recording, beside the tab's sound: add one, switch it on, its volume and the tab's, and the version without guitar. */
+export function RecordingControls(props: Props) {
+  const { state, pitch, disabled, practising, onAdd, onOn, onVolume, onMuteTab, onAddBacking, onBacking, onOpenLineUp } = props
+  const picker = useRef<HTMLInputElement>(null)
+  const backingPicker = useRef<HTMLInputElement>(null)
+  const { info, settings, busy } = state
+  const input = <AudioPicker picker={picker} label="Recording" onFile={onAdd} />
 
   if (!info) {
     return (
@@ -65,6 +75,23 @@ export function RecordingControls({ state, pitch, disabled, practising, onAdd, o
         <input type="checkbox" checked={settings?.on ?? false} disabled={disabled} onChange={(event) => onOn(event.target.checked)} />
         Play the recording
       </label>
+      <AudioPicker picker={backingPicker} label="Version without guitar" onFile={onAddBacking} />
+      {state.backing ? (
+        <label className="check" title={state.backing.name}>
+          <input type="checkbox" checked={settings?.backing ?? false} disabled={disabled || busy !== null} onChange={(event) => onBacking(event.target.checked)} />
+          Without guitar
+        </label>
+      ) : (
+        <button
+          type="button"
+          className="link-button"
+          disabled={disabled || busy !== null}
+          title={`The same recording with the guitar taken out, to play the part over the band. ${SEPARATE_COMMAND} makes one.`}
+          onClick={() => backingPicker.current?.click()}
+        >
+          {busy === 'backing' ? 'Reading…' : 'Add a version without guitar…'}
+        </button>
+      )}
       <label className="master-volume">
         <span>Level</span>
         <input

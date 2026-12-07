@@ -1,7 +1,7 @@
 import { randomId, sha256 } from '../lib/ids'
 import { type DBSchema, type IDBPDatabase, type IDBPTransaction, openDB } from 'idb'
 import { type ListChanges, sameLists } from './lists'
-import { defaultSongSettings, type Routine, type Song, type SongAudioInfo, type SongSettings, type TakeRecord, type TakeRecording } from './types'
+import { defaultSongSettings, type Routine, type Song, type SongAudioInfo, type SongAudioPart, type SongSettings, type TakeRecord, type TakeRecording } from './types'
 
 /**
  * A change made on this device that sync has not sent yet. Keyed by
@@ -30,7 +30,17 @@ export interface LibrarySchema extends DBSchema {
   /** Songs' own recordings to play along with, by song id, on this device only; and their sound apart. */
   songAudio: { key: string; value: SongAudioInfo }
   songAudioData: { key: string; value: ArrayBuffer }
+  /** The same recordings with the guitar taken out, kept beside them. */
+  songBacking: { key: string; value: SongAudioInfo }
+  songBackingData: { key: string; value: ArrayBuffer }
 }
+
+/** Where each part of a song's recording is kept: what it is, and its sound. */
+export const SONG_AUDIO_STORES = {
+  band: ['songAudio', 'songAudioData'],
+  backing: ['songBacking', 'songBackingData'],
+} as const
+const ALL_SONG_AUDIO_STORES = ['songAudio', 'songAudioData', 'songBacking', 'songBackingData'] as const
 
 /** The outbox store, in whichever transaction is writing to it. */
 interface Outbox {
@@ -83,7 +93,7 @@ export function setBlockedHandler(handler: (() => void) | null): void {
 }
 
 export function db(): Promise<IDBPDatabase<LibrarySchema>> {
-  dbPromise ??= openDB<LibrarySchema>('riffmaster', 6, {
+  dbPromise ??= openDB<LibrarySchema>('riffmaster', 7, {
     async upgrade(database, oldVersion, _newVersion, transaction) {
       if (oldVersion < 1) {
         const songs = database.createObjectStore('songs', { keyPath: 'id' })
@@ -113,6 +123,10 @@ export function db(): Promise<IDBPDatabase<LibrarySchema>> {
       if (oldVersion < 6) {
         database.createObjectStore('songAudio', { keyPath: 'songId' })
         database.createObjectStore('songAudioData')
+      }
+      if (oldVersion < 7) {
+        database.createObjectStore('songBacking', { keyPath: 'songId' })
+        database.createObjectStore('songBackingData')
       }
     },
     blocked() {
@@ -344,11 +358,10 @@ export async function restoreOriginal(
 /** Removes the file and the practice history, and leaves a deletion marker on the song record. */
 export async function deleteSong(id: string, now = Date.now()): Promise<void> {
   const database = await db()
-  const tx = database.transaction(['songs', 'files', 'takes', 'outbox', 'recordings', 'recordingAudio', 'songAudio', 'songAudioData'], 'readwrite')
+  const tx = database.transaction(['songs', 'files', 'takes', 'outbox', 'recordings', 'recordingAudio', ...ALL_SONG_AUDIO_STORES], 'readwrite')
   const outbox = tx.objectStore('outbox')
   const song = await tx.objectStore('songs').get(id)
-  await tx.objectStore('songAudio').delete(id)
-  await tx.objectStore('songAudioData').delete(id)
+  await forgetSongAudio(tx, id)
   for (const key of await tx.objectStore('recordings').index('songId').getAllKeys(id)) {
     await tx.objectStore('recordings').delete(key)
     await tx.objectStore('recordingAudio').delete(key)
@@ -430,24 +443,31 @@ export async function getRecording(takeId: string): Promise<TakeRecording | unde
 /** The recording stores, within a transaction that holds them. */
 type RecordingStores = IDBPTransaction<
   LibrarySchema,
-  ('recordings' | 'recordingAudio' | 'songs' | 'files' | 'takes' | 'outbox' | 'songAudio' | 'songAudioData')[],
+  ('recordings' | 'recordingAudio' | 'songs' | 'files' | 'takes' | 'outbox' | (typeof ALL_SONG_AUDIO_STORES)[number])[],
   'readwrite'
 >
 
-/** A song's own recording, gone with the song. */
+/** A song's own recording, and the version without guitar, gone with the song. */
 export async function forgetSongAudio(tx: RecordingStores, songId: string): Promise<void> {
-  await tx.objectStore('songAudio').delete(songId)
-  await tx.objectStore('songAudioData').delete(songId)
+  for (const store of ALL_SONG_AUDIO_STORES) await tx.objectStore(store).delete(songId)
 }
 
-/** A song's own recording, moved to the song it was merged into, unless that one has its own. */
+/**
+ * A song's own recording, moved to the song it was merged into, unless that
+ * one has its own. The version without guitar goes with it: it is lined up
+ * against that file.
+ */
 export async function moveSongAudio(tx: RecordingStores, from: string, to: string): Promise<void> {
-  const info = await tx.objectStore('songAudio').get(from)
-  const data = await tx.objectStore('songAudioData').get(from)
+  const parts = []
+  for (const [info, data] of Object.values(SONG_AUDIO_STORES)) parts.push({ info, data, kept: await tx.objectStore(info).get(from), sound: await tx.objectStore(data).get(from) })
   await forgetSongAudio(tx, from)
-  if (!info || !data || (await tx.objectStore('songAudio').getKey(to)) !== undefined) return
-  await tx.objectStore('songAudio').put({ ...info, songId: to })
-  await tx.objectStore('songAudioData').put(data, to)
+  if ((await tx.objectStore('songAudio').getKey(to)) !== undefined) return
+  const [band, backing] = parts
+  if (!band.kept || !band.sound) return
+  for (const part of backing.kept && backing.sound ? [band, backing] : [band]) {
+    await tx.objectStore(part.info).put({ ...part.kept!, songId: to })
+    await tx.objectStore(part.data).put(part.sound!, to)
+  }
 }
 
 /** The recordings of a song's takes, gone with them. */
@@ -552,31 +572,46 @@ export async function deleteRoutine(id: string, now = Date.now()): Promise<void>
   changed()
 }
 
-/** Keeps a song's own recording on this device, in place of any it had. Returns what is kept. */
+/**
+ * Keeps a song's own recording on this device, in place of any it had, or
+ * its version without guitar with how it lines up with the recording.
+ * A new full-band file leaves out a version without guitar made for another.
+ * Returns what is kept.
+ */
 export async function saveSongAudio(
   songId: string,
   file: { name: string; type: string; data: ArrayBuffer },
   now = Date.now(),
+  part: SongAudioPart = 'band',
+  lineUp?: { offsetMs: number; bandHash: string },
 ): Promise<SongAudioInfo> {
-  const info: SongAudioInfo = { songId, name: file.name, type: file.type, hash: await sha256(file.data), bytes: file.data.byteLength, addedAt: now }
-  const tx = (await db()).transaction(['songAudio', 'songAudioData'], 'readwrite')
-  await tx.objectStore('songAudioData').put(file.data, songId)
-  await tx.objectStore('songAudio').put(info)
+  const info: SongAudioInfo = { songId, name: file.name, type: file.type, hash: await sha256(file.data), bytes: file.data.byteLength, addedAt: now, ...lineUp }
+  const [infoStore, dataStore] = SONG_AUDIO_STORES[part]
+  const tx = (await db()).transaction(ALL_SONG_AUDIO_STORES, 'readwrite')
+  await tx.objectStore(dataStore).put(file.data, songId)
+  await tx.objectStore(infoStore).put(info)
+  if (part === 'band') {
+    const backing = await tx.objectStore('songBacking').get(songId)
+    if (backing && backing.bandHash !== info.hash) {
+      await tx.objectStore('songBacking').delete(songId)
+      await tx.objectStore('songBackingData').delete(songId)
+    }
+  }
   await tx.done
   return info
 }
 
-export async function songAudioInfo(songId: string): Promise<SongAudioInfo | undefined> {
-  return (await db()).get('songAudio', songId)
+export async function songAudioInfo(songId: string, part: SongAudioPart = 'band'): Promise<SongAudioInfo | undefined> {
+  return (await db()).get(SONG_AUDIO_STORES[part][0], songId)
 }
 
-export async function songAudioData(songId: string): Promise<ArrayBuffer | undefined> {
-  return (await db()).get('songAudioData', songId)
+export async function songAudioData(songId: string, part: SongAudioPart = 'band'): Promise<ArrayBuffer | undefined> {
+  return (await db()).get(SONG_AUDIO_STORES[part][1], songId)
 }
 
-export async function deleteSongAudio(songId: string): Promise<void> {
-  const tx = (await db()).transaction(['songAudio', 'songAudioData'], 'readwrite')
-  await tx.objectStore('songAudio').delete(songId)
-  await tx.objectStore('songAudioData').delete(songId)
+/** Removes a version without guitar, or the recording and with it any such version. */
+export async function deleteSongAudio(songId: string, part: SongAudioPart = 'band'): Promise<void> {
+  const tx = (await db()).transaction(ALL_SONG_AUDIO_STORES, 'readwrite')
+  for (const store of part === 'band' ? ALL_SONG_AUDIO_STORES : SONG_AUDIO_STORES.backing) await tx.objectStore(store).delete(songId)
   await tx.done
 }

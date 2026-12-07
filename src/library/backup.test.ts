@@ -133,7 +133,7 @@ describe('library backup', () => {
     const { alpha, beta } = await fillLibrary()
     await saveSongAudio(alpha.id, { name: 'Alpha (live).mp3', type: 'audio/mpeg', data: bytes('ID3 the band') })
     const info = (await songAudioInfo(alpha.id))!
-    const recording = { hash: info.hash, anchors: [{ tick: 0, ms: 1200 }], source: 'auto' as const, on: true, volume: 0.8, muteTab: true }
+    const recording = { hash: info.hash, anchors: [{ tick: 0, ms: 1200 }], source: 'auto' as const, on: true, volume: 0.8, muteTab: true, backing: true }
     await saveSongSettings(alpha.id, { ...(await openSong(alpha.id))!.song.settings, recording })
     const { blob } = await makeBackup({ recordings: false, songAudio: true })
     expect(text(await blob.arrayBuffer())).toContain('songs/Alpha (live).mp3')
@@ -150,6 +150,20 @@ describe('library backup', () => {
 
     await freshDevice()
     expect((await readBackup(without)).summary.songAudio).toBe(0)
+  })
+
+  it('keeps the version without guitar with the recording it was lined up with', async () => {
+    const { alpha } = await fillLibrary()
+    const band = await saveSongAudio(alpha.id, { name: 'Alpha.mp3', type: 'audio/mpeg', data: bytes('ID3 the band') })
+    await saveSongAudio(alpha.id, { name: 'Alpha (no guitar).mp3', type: 'audio/mpeg', data: bytes('ID3 no guitar') }, 1000, 'backing', { offsetMs: -1250, bandHash: band.hash })
+    const { blob } = await makeBackup({ recordings: false, songAudio: true })
+
+    await freshDevice()
+    const contents = await readBackup(blob)
+    expect(contents.summary).toMatchObject({ songAudio: 1, songAudioBytes: 'ID3 the band'.length + 'ID3 no guitar'.length })
+    await restoreBackup(contents)
+    expect(text((await songAudioData(alpha.id, 'backing'))!)).toBe('ID3 no guitar')
+    expect(await songAudioInfo(alpha.id, 'backing')).toMatchObject({ name: 'Alpha (no guitar).mp3', offsetMs: -1250, bandHash: band.hash })
   })
 
   it('leaves recordings out when asked to', async () => {

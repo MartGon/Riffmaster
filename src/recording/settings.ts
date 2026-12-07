@@ -31,6 +31,7 @@ export function cleanRecordingSettings(value: unknown): RecordingSettings | unde
     on: record.on !== false,
     volume,
     muteTab: record.muteTab === true,
+    backing: record.backing === true,
   }
 }
 
@@ -38,5 +39,5 @@ export function cleanRecordingSettings(value: unknown): RecordingSettings | unde
 export function newRecordingSettings(hash: string, previous?: RecordingSettings): RecordingSettings {
   // The same file again keeps how it was lined up.
   if (previous && previous.hash === hash) return { ...previous, on: true }
-  return { hash, anchors: [], source: 'start', on: true, volume: previous?.volume ?? 1, muteTab: previous?.muteTab ?? true }
+  return { hash, anchors: [], source: 'start', on: true, volume: previous?.volume ?? 1, muteTab: previous?.muteTab ?? true, backing: previous?.backing ?? false }
 }

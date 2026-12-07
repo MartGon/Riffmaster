@@ -43,7 +43,12 @@ export interface RecordingSettings {
   volume: number
   /** Whether the tab's own instruments are silent while it plays. */
   muteTab: boolean
+  /** Whether the version without guitar plays in place of the full band, when this device has one. */
+  backing: boolean
 }
+
+/** Which of a song's recordings: the full band, or the version with the guitar taken out. */
+export type SongAudioPart = 'band' | 'backing'
 
 /** A song's recording as kept on this device, without its sound. */
 export interface SongAudioInfo {
@@ -55,6 +60,12 @@ export interface SongAudioInfo {
   hash: string
   bytes: number
   addedAt: number
+  /**
+   * For the version without guitar: how much later, in ms, the same moment
+   * comes in it than in the full band's file, and the hash of that file.
+   */
+  offsetMs?: number
+  bandHash?: string
 }
 
 export const defaultSongSettings: SongSettings = {

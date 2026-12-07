@@ -1,7 +1,7 @@
 import { type KeyboardEvent, useId, useRef } from 'react'
 import { useModal } from '../lib/useModal'
 import type { RecordingState } from '../recording/useRecording'
-import { AUDIO_ACCEPT, lineUpText } from '../recording/describe'
+import { AUDIO_ACCEPT, backingText, lineUpText, SEPARATE_COMMAND } from '../recording/describe'
 
 /** How far one press of Earlier or Later moves the recording, in ms. */
 const NUDGE_MS = 20
@@ -26,14 +26,17 @@ interface Props {
   onStopTapping: (keep: boolean) => void
   onReplace: (file: File) => void
   onRemove: () => void
+  onAddBacking: (file: File) => void
+  onRemoveBacking: () => void
   onClose: () => void
 }
 
 /** Lining a song's recording up with the tab: by the app, by moving it, or by tapping the bars. */
 export function RecordingDialog(props: Props) {
-  const { state, fromTick, fromBar, onLineUp, onNudge, onStartTapping, onTap, onStopTapping, onReplace, onRemove, onClose } = props
+  const { state, fromTick, fromBar, onLineUp, onNudge, onStartTapping, onTap, onStopTapping, onReplace, onRemove, onAddBacking, onRemoveBacking, onClose } = props
   const dialog = useRef<HTMLDialogElement>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const backingPicker = useRef<HTMLInputElement>(null)
   const id = useId()
   useModal(dialog)
   const { info, tapping, busy } = state
@@ -126,6 +129,42 @@ export function RecordingDialog(props: Props) {
             </div>
           </section>
 
+          <section>
+            <h3>Without guitar</h3>
+            <input
+              ref={backingPicker}
+              aria-label="Version without guitar"
+              type="file"
+              accept={AUDIO_ACCEPT}
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) onAddBacking(file)
+              }}
+            />
+            {state.backing ? (
+              <p className="dialog-intro">
+                {state.backing.name} · {backingText(state.backing)}
+              </p>
+            ) : (
+              <p className="dialog-intro">
+                The same recording with the guitar taken out, to play the part yourself over the band. It follows this line-up. On a
+                computer with RiffMaster's source, <code>{SEPARATE_COMMAND}</code> makes one.
+              </p>
+            )}
+            <div className="backup-action">
+              <button type="button" className="button" disabled={working} onClick={() => backingPicker.current?.click()}>
+                {busy === 'backing' ? 'Reading…' : state.backing ? 'Another file…' : 'Add a version without guitar…'}
+              </button>
+              {state.backing && (
+                <button type="button" className="button" disabled={working} onClick={onRemoveBacking}>
+                  Remove it
+                </button>
+              )}
+            </div>
+          </section>
+
           {state.error && (
             <p className="dialog-error" role="alert">
               {state.error}
@@ -133,6 +172,7 @@ export function RecordingDialog(props: Props) {
           )}
           <input
             ref={picker}
+            aria-label="Recording"
             type="file"
             accept={AUDIO_ACCEPT}
             hidden
@@ -148,13 +188,14 @@ export function RecordingDialog(props: Props) {
               className="button"
               disabled={working}
               onClick={() => {
-                if (window.confirm('Remove the recording from this device? How it is lined up goes with it.')) onRemove()
+                const also = state.backing ? ', and its version without guitar,' : ''
+                if (window.confirm(`Remove the recording${also} from this device? How it is lined up goes with it.`)) onRemove()
               }}
             >
               Remove
             </button>
             <button type="button" className="button" disabled={working} onClick={() => picker.current?.click()}>
-              Another file…
+              Another recording…
             </button>
             <button type="button" className="button primary" disabled={working} onClick={onClose}>
               Done

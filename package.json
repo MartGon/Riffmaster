@@ -9,6 +9,8 @@
     "preview:phone": "node scripts/serve.mjs --phone",
     "phone:setup": "node scripts/phone-setup.mjs",
     "sounds:setup": "node scripts/sounds-setup.mjs",
+    "separate:setup": "node scripts/separate-setup.mjs",
+    "separate": "node scripts/separate.mjs",
     "build": "tsc --noEmit && node scripts/copy-assets.mjs && NEXT_TELEMETRY_DISABLED=1 next build --webpack && node scripts/build-sw.mjs",
     "lint": "oxlint",
     "preview": "node scripts/serve.mjs",

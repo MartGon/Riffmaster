@@ -159,7 +159,7 @@ export async function applyRemoteSong(
   const data = live ? ((await localFile(remote.hash)) ?? (await download(remote.hash))) : undefined
 
   // Recordings, kept on this device only, move or go with the takes, in the same step.
-  const tx = database.transaction(['songs', 'files', 'takes', 'outbox', 'recordings', 'recordingAudio', 'songAudio', 'songAudioData'], 'readwrite')
+  const tx = database.transaction(['songs', 'files', 'takes', 'outbox', 'recordings', 'recordingAudio', 'songAudio', 'songAudioData', 'songBacking', 'songBackingData'], 'readwrite')
   const songs = tx.objectStore('songs')
   const files = tx.objectStore('files')
   const takes = tx.objectStore('takes')

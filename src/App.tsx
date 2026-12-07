@@ -1147,7 +1147,7 @@ export default function App() {
         <aside ref={sidebar} className="sidebar" aria-label="Sections and tracks" inert={narrow && !tracksOpen}>
           {ready && (
             <SoundSettings
-              recording={!!(recording.state.info && recording.state.settings?.on)}
+              recording={recording.state.info && recording.state.settings?.on ? recording.part : null}
               masterVolume={state.masterVolume}
               pitch={state.pitch}
               track={activeTrack}
@@ -1190,6 +1190,8 @@ export default function App() {
                 onOn={recording.actions.setOn}
                 onVolume={recording.actions.setVolume}
                 onMuteTab={recording.actions.setMuteTab}
+                onAddBacking={(file) => void recording.actions.addBacking(file)}
+                onBacking={recording.actions.setBacking}
                 onOpenLineUp={() => setLineUpOpen(true)}
               />
             </SoundSettings>
@@ -1523,6 +1525,8 @@ export default function App() {
             setLineUpOpen(false)
             void recording.actions.remove()
           }}
+          onAddBacking={(file) => void recording.actions.addBacking(file)}
+          onRemoveBacking={() => void recording.actions.remove('backing')}
           onClose={() => setLineUpOpen(false)}
         />
       )}

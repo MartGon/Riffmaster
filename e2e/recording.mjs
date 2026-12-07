@@ -2,7 +2,9 @@
 // played 3% slower than written with a drift, and starting 5 s in. Adding it lines it up by
 // itself; the anchors must land where the bars really are. Then Play must keep the recording
 // in step with the tab, also at half speed and after a jump; the line-up dialog moves it and
-// taps bars in; it is kept after a reload; removing it takes it away.
+// taps bars in; it is kept after a reload; removing it takes it away. A version without the
+// lead guitar, starting 1.5 s later, is added beside it: it is lined up with the recording by
+// itself, plays in its place at the same moment of the song, and goes when the recording goes.
 // Needs the dev server (APP_URL, default port 5199) and the sample tab.
 import fs from 'node:fs'
 import { mkdtempSync } from 'node:fs'
@@ -33,28 +35,35 @@ const truth = (ms) => 5000 + ms * 1.03 + 250 * Math.sin(ms / 40000)
 const expected = JSON.parse(fs.readFileSync(`${here}expected.json`))
 // Guitars and bass; the drums (track 8) are left out, as the synthesizer has no drums.
 const notes = [0, 4, 5]
-  .flatMap((track) => expected[track])
+  .flatMap((track) => expected[track].map((beat) => ({ ...beat, lead: track === 0 })))
   .flatMap((beat, i, all) => {
     const next = all.find((other, j) => j > i && other.timeMs > beat.timeMs)?.timeMs ?? beat.timeMs + 1500
-    return beat.midi.map((midi) => ({ timeSec: truth(beat.timeMs) / 1000, midi, durationSec: Math.min(1.5, (truth(next) - truth(beat.timeMs)) / 1000 + 0.05) }))
+    return beat.midi.map((midi) => ({ timeSec: truth(beat.timeMs) / 1000, midi, durationSec: Math.min(1.5, (truth(next) - truth(beat.timeMs)) / 1000 + 0.05), lead: beat.lead }))
   })
   .sort((a, b) => a.timeSec - b.timeSec)
 const lastSec = notes.at(-1).timeSec + 3
 const samples = synthesize(notes, RATE, lastSec, { noiseFloor: 0.001, pickNoise: 0.1 })
-let peak = 0
-for (const value of samples) peak = Math.max(peak, Math.abs(value))
 const folder = mkdtempSync(join(tmpdir(), 'riffmaster-recording-'))
-const wavPath = join(folder, 'californication-band.wav')
-{
-  const data = Buffer.alloc(44 + samples.length * 2)
-  data.write('RIFF', 0); data.writeUInt32LE(36 + samples.length * 2, 4); data.write('WAVEfmt ', 8)
+function writeWav(path, sound) {
+  let peak = 0
+  for (const value of sound) peak = Math.max(peak, Math.abs(value))
+  const data = Buffer.alloc(44 + sound.length * 2)
+  data.write('RIFF', 0); data.writeUInt32LE(36 + sound.length * 2, 4); data.write('WAVEfmt ', 8)
   data.writeUInt32LE(16, 16); data.writeUInt16LE(1, 20); data.writeUInt16LE(1, 22)
   data.writeUInt32LE(RATE, 24); data.writeUInt32LE(RATE * 2, 28); data.writeUInt16LE(2, 32); data.writeUInt16LE(16, 34)
-  data.write('data', 36); data.writeUInt32LE(samples.length * 2, 40)
-  for (let i = 0; i < samples.length; i++) data.writeInt16LE(Math.round((samples[i] / peak) * 0.8 * 32767), 44 + i * 2)
-  fs.writeFileSync(wavPath, data)
+  data.write('data', 36); data.writeUInt32LE(sound.length * 2, 40)
+  for (let i = 0; i < sound.length; i++) data.writeInt16LE(Math.round((sound[i] / peak) * 0.8 * 32767), 44 + i * 2)
+  fs.writeFileSync(path, data)
 }
+const wavPath = join(folder, 'californication-band.wav')
+writeWav(wavPath, samples)
 console.log(`recording: ${notes.length} notes, ${lastSec.toFixed(0)} s, ${wavPath}`)
+
+// The band without the lead guitar (track 0), with 1.5 s more before it starts.
+const BACKING_LATER_MS = 1500
+const backingNotes = notes.filter((note) => !note.lead).map((note) => ({ ...note, timeSec: note.timeSec + BACKING_LATER_MS / 1000 }))
+const backingPath = join(folder, 'californication-band (no guitar).wav')
+writeWav(backingPath, synthesize(backingNotes, RATE, lastSec + BACKING_LATER_MS / 1000, { noiseFloor: 0.001, pickNoise: 0.1 }))
 
 const browser = await chromium.launch({
   executablePath: '/usr/bin/brave-browser',
@@ -76,11 +85,28 @@ await page.waitForSelector('.sound-settings', { timeout: 30000 })
 if (!(await page.$eval('.sound-settings', (e) => e.open))) await page.click(summary)
 await page.waitForSelector('.recording-controls button:has-text("Add a recording")')
 check('a song offers to add its recording', true)
-await page.setInputFiles('.recording-controls input[type=file]', wavPath)
+await page.setInputFiles('.recording-controls input[aria-label="Recording"]', wavPath)
 const started = Date.now()
 await page.waitForFunction(() => /Lined up by the app/.test(document.querySelector('.recording-controls .recording-hint[role=status]')?.textContent ?? ''), null, { timeout: 180000 })
 check('adding it lines it up by itself', true, `${((Date.now() - started) / 1000).toFixed(1)} s`)
 check('the sound settings say a recording plays', (await page.$eval(summary, (e) => e.textContent)).includes('recording'))
+
+/** The version without guitar as kept on this device. */
+async function storedBacking() {
+  return page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('riffmaster')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const all = await new Promise((resolve) => {
+      const request = db.transaction('songBacking').objectStore('songBacking').getAll()
+      request.onsuccess = () => resolve(request.result)
+    })
+    db.close()
+    return all[0] ?? null
+  })
+}
 
 async function storedRecording() {
   await page.waitForTimeout(700)
@@ -110,7 +136,7 @@ check('the anchors are where the bars are heard', median < 50 && p90 < 120, `med
 check('the tab is muted while it plays', kept.muteTab === true && kept.on === true)
 
 /** How far the recording is from where it should be, in ms, sampled while playing. */
-async function offsets(count = 8) {
+async function offsets(count = 8, later = 0) {
   const out = []
   for (let i = 0; i < count; i++) {
     await page.waitForTimeout(400)
@@ -122,7 +148,7 @@ async function offsets(count = 8) {
       out.push(Infinity)
       continue
     }
-    out.push(now.at - truth(tabMs(now.tick)))
+    out.push(now.at - later - truth(tabMs(now.tick)))
   }
   return out
 }
@@ -164,6 +190,26 @@ await page.click('.play')
 await page.waitForTimeout(600)
 check('pausing the tab pauses it', await page.$eval('audio.song-recording', (e) => e.paused))
 
+// The version without guitar.
+await page.setInputFiles('.recording-controls input[aria-label="Version without guitar"]', backingPath)
+await page.waitForSelector('.recording-controls label:has-text("Without guitar") input:checked', { timeout: 60000 })
+const backing = await storedBacking()
+check('a version without guitar is lined up with the recording by itself', Math.abs(backing.offsetMs - BACKING_LATER_MS) <= 15, `${backing.offsetMs} ms later`)
+check('the sound settings say it plays without guitar', (await page.$eval(summary, (e) => e.textContent)).includes('without guitar'))
+await page.evaluate(() => {
+  window.__riffmaster.api().tickPosition = 29 * 3840
+})
+await page.click('.play')
+await page.waitForTimeout(1500)
+found = spread(await offsets(6, backing.offsetMs))
+check('it plays in place of the recording, in step with the tab', found.finite === 6 && found.median < 90, found.text)
+await page.click('.recording-controls label:has-text("Without guitar") input')
+await page.waitForTimeout(1200)
+found = spread(await offsets(5))
+check('switching back to the full band carries on where it was', found.finite === 5 && found.median < 90, found.text)
+await page.click('.play')
+await page.waitForTimeout(400)
+
 // Switched off, Play leaves it silent.
 await page.click('.recording-controls label:has-text("Play the recording") input')
 await page.click('.play')
@@ -180,6 +226,7 @@ await page.waitForTimeout(400)
 await page.click('.recording-controls button:has-text("Line up")')
 await page.waitForSelector('dialog[open].recording-dialog')
 await page.screenshot({ path: `${here}recording-dialog.png` })
+check('the dialog says how the version without guitar lines up', /Starts 1\.5 s later than the recording/.test(await page.textContent('dialog[open]')))
 const before = (await storedRecording()).anchors
 await page.click('dialog[open] button:has-text("20 ms earlier")')
 await page.click('dialog[open] button:has-text("20 ms earlier")')
@@ -219,11 +266,16 @@ await page.waitForSelector('.recording-controls .recording-hint:has-text("Lined 
 check('it is kept with the song', (await page.$$('.recording-controls label:has-text("Play the recording")')).length === 1 && (await page.textContent('.recording-controls')).includes('Lined up by tapping'))
 await page.screenshot({ path: `${here}recording-sidebar.png`, clip: { x: 0, y: 40, width: 360, height: 700 } })
 
-page.once('dialog', (dialog) => dialog.accept())
 await page.click('.recording-controls button:has-text("Line up")')
-await page.click('dialog[open] button:has-text("Remove")')
+await page.click('dialog[open] button:text-is("Remove it")')
+await page.waitForSelector('dialog[open] button:text-is("Add a version without guitar…")')
+check('the version without guitar can be removed alone', (await storedBacking()) === null && (await storedRecording()) !== null)
+await page.setInputFiles('dialog[open] input[aria-label="Version without guitar"]', backingPath)
+await page.waitForSelector('dialog[open] button:text-is("Remove it")', { timeout: 60000 })
+page.once('dialog', (dialog) => dialog.accept())
+await page.click('dialog[open] button:text-is("Remove")')
 await page.waitForSelector('.recording-controls button:has-text("Add a recording")')
-check('removing it takes it away', (await storedRecording()) === null)
+check('removing it takes it away, with the version without guitar', (await storedRecording()) === null && (await storedBacking()) === null)
 
 check('no errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 await browser.close()

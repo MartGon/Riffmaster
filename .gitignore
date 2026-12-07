@@ -50,3 +50,6 @@ keys/
 leys/
 certs/
 .env.local
+
+# The Python environment of `npm run separate:setup`
+.demucs/

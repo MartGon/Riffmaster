@@ -5,8 +5,8 @@ import type { TrackInfo } from '../player/usePlayer'
 import { tuningName } from '../tuner/tuning'
 
 interface Props {
-  /** Whether the song's own recording plays. */
-  recording: boolean
+  /** Whether the song's own recording plays, and which. */
+  recording: 'band' | 'backing' | null
   masterVolume: number
   /** Semitones the song is shifted by. */
   pitch: number
@@ -20,7 +20,7 @@ interface Props {
 export function SoundSettings({ recording, masterVolume, pitch, track, setup, children }: Props) {
   const [open, setOpen] = useState(() => loadPrefs().showSound)
   const said: string[] = []
-  if (recording) said.push('recording')
+  if (recording) said.push(recording === 'backing' ? 'recording without guitar' : 'recording')
   if (masterVolume !== 1) said.push(`volume ${Math.round(masterVolume * 100)}%`)
   if (pitch !== 0) {
     const tuning = track?.writtenTuning ?? []

@@ -4,6 +4,7 @@ import { sha256 } from '../lib/ids'
 import { BUILD_VERSION } from '../lib/version'
 import { readZip, writeZip, ZipError, type ZipEntry, type ZipFile } from '../lib/zip'
 import { cleanRecordingSettings } from '../recording/settings'
+import { MAX_OFFSET_MS } from '../recording/offset'
 import { cleanRoutine } from '../routines/routine'
 import {
   db,
@@ -47,12 +48,14 @@ interface BackupRecording extends Omit<TakeRecording, 'wav'> {
   file: string
 }
 
-/** A song's own recording, to play along with. */
+/** A song's own recording, to play along with, and its version without guitar if it has one. */
 interface BackupSongAudio {
   songId: string
   name: string
   type: string
   file: string
+  /** Missing in backups made before there were versions without guitar. */
+  backing?: { name: string; type: string; file: string; offsetMs: number }
 }
 
 interface Manifest {
@@ -78,14 +81,14 @@ export interface BackupSummary {
   /** Size of the tabs, without the originals of edited ones. */
   tabBytes: number
   recordingBytes: number
-  /** Songs' own recordings, to play along with. */
+  /** Songs' own recordings, to play along with; their size counts the versions without guitar. */
   songAudio: number
   songAudioBytes: number
 }
 
 /** What a backup of the library would hold now. */
 export async function backupSummary(): Promise<BackupSummary> {
-  const tx = (await db()).transaction(['songs', 'takes', 'routines', 'recordings', 'songAudio'])
+  const tx = (await db()).transaction(['songs', 'takes', 'routines', 'recordings', 'songAudio', 'songBacking'])
   const songs = (await tx.objectStore('songs').getAll()).filter((song) => song.deletedAt === null)
   const live = new Set(songs.map((song) => song.id))
   const takes = (await tx.objectStore('takes').getAll()).filter((take) => live.has(take.songId))
@@ -93,10 +96,12 @@ export async function backupSummary(): Promise<BackupSummary> {
   const routines = (await tx.objectStore('routines').getAll()).filter((routine) => routine.deletedAt === null)
   const recordings = (await tx.objectStore('recordings').getAll()).filter((info) => takeIds.has(info.takeId))
   const audio = (await tx.objectStore('songAudio').getAll()).filter((info) => live.has(info.songId))
+  const withAudio = new Set(audio.map((info) => info.songId))
+  const backing = (await tx.objectStore('songBacking').getAll()).filter((info) => withAudio.has(info.songId))
   await tx.done
   return {
     songAudio: audio.length,
-    songAudioBytes: audio.reduce((sum, info) => sum + info.bytes, 0),
+    songAudioBytes: [...audio, ...backing].reduce((sum, info) => sum + info.bytes, 0),
     songs: songs.length,
     takes: takes.length,
     routines: routines.length,
@@ -140,7 +145,7 @@ export function backupFileName(at: number): string {
 /** Makes a backup of the library, with or without the recordings of takes and of songs. */
 export async function makeBackup(options: { recordings: boolean; songAudio: boolean }, now = Date.now()): Promise<{ blob: Blob; name: string }> {
   const database = await db()
-  const tx = database.transaction(['songs', 'files', 'takes', 'routines', 'recordings', 'songAudio'])
+  const tx = database.transaction(['songs', 'files', 'takes', 'routines', 'recordings', 'songAudio', 'songBacking'])
   const songs = (await tx.objectStore('songs').getAll())
     .filter((song) => song.deletedAt === null)
     .sort((a, b) => a.addedAt - b.addedAt || a.id.localeCompare(b.id))
@@ -169,6 +174,7 @@ export async function makeBackup(options: { recordings: boolean; songAudio: bool
   const routines = (await tx.objectStore('routines').getAll()).filter((routine) => routine.deletedAt === null)
   const infos = options.recordings ? (await tx.objectStore('recordings').getAll()).filter((info) => takeIds.has(info.takeId)) : []
   const audioInfos: SongAudioInfo[] = options.songAudio ? (await tx.objectStore('songAudio').getAll()).filter((info) => live.has(info.songId)) : []
+  const backingInfos = new Map(options.songAudio ? (await tx.objectStore('songBacking').getAll()).map((info) => [info.songId, info]) : [])
   await tx.done
 
   // The sound is read one recording at a time, outside the first transaction.
@@ -187,7 +193,15 @@ export async function makeBackup(options: { recordings: boolean; songAudio: bool
     if (!data) continue
     const file = uniqueName('songs', safeName(info.name, 'recording'), taken)
     entries.push({ name: file, data })
-    songAudio.push({ songId: info.songId, name: info.name, type: info.type, file })
+    const kept: BackupSongAudio = { songId: info.songId, name: info.name, type: info.type, file }
+    const backing = backingInfos.get(info.songId)
+    const backingData = backing && backing.bandHash === info.hash ? await database.get('songBackingData', info.songId) : undefined
+    if (backing && backingData) {
+      const backingFile = uniqueName('songs', safeName(backing.name, 'without guitar'), taken)
+      entries.push({ name: backingFile, data: backingData })
+      kept.backing = { name: backing.name, type: backing.type, file: backingFile, offsetMs: backing.offsetMs ?? 0 }
+    }
+    songAudio.push(kept)
   }
 
   const manifest: Manifest = {
@@ -400,7 +414,14 @@ export async function readBackup(file: Blob, now = Date.now()): Promise<BackupCo
     if (!isObject(item)) return []
     const songId = id(item.songId)
     const file = typeof item.file === 'string' && files.has(item.file) ? item.file : null
-    return songId && file ? [{ songId, file, name: text(item.name, 300) || 'recording', type: text(item.type, 100) }] : []
+    if (!songId || !file) return []
+    const kept: BackupSongAudio = { songId, file, name: text(item.name, 300) || 'recording', type: text(item.type, 100) }
+    const backing = isObject(item.backing) ? item.backing : null
+    if (backing && typeof backing.file === 'string' && files.has(backing.file) && backing.file !== file) {
+      const offsetMs = typeof backing.offsetMs === 'number' && Number.isFinite(backing.offsetMs) ? Math.max(-MAX_OFFSET_MS, Math.min(MAX_OFFSET_MS, Math.round(backing.offsetMs))) : 0
+      kept.backing = { file: backing.file, name: text(backing.name, 300) || 'without guitar', type: text(backing.type, 100), offsetMs }
+    }
+    return [kept]
   })
   const findNoteBest: Record<string, number> = {}
   if (isObject(raw.findNoteBest)) {
@@ -420,7 +441,7 @@ export async function readBackup(file: Blob, now = Date.now()): Promise<BackupCo
       tabBytes: songs.reduce((sum, song) => sum + song.size, 0),
       recordingBytes: recordings.reduce((sum, recording) => sum + files.get(recording.file)!.size, 0),
       songAudio: songAudio.length,
-      songAudioBytes: songAudio.reduce((sum, audio) => sum + files.get(audio.file)!.size, 0),
+      songAudioBytes: songAudio.reduce((sum, audio) => sum + files.get(audio.file)!.size + (audio.backing ? files.get(audio.backing.file)!.size : 0), 0),
     },
   }
 }
@@ -536,8 +557,13 @@ export async function restoreBackup(contents: BackupContents, now = Date.now()):
     const songId = songIds.get(audio.songId)
     if (!songId || (await database.getKey('songAudio', songId)) !== undefined) continue
     try {
-      await saveSongAudio(songId, { name: audio.name, type: audio.type, data: await files.get(audio.file)!.read() })
+      const band = await saveSongAudio(songId, { name: audio.name, type: audio.type, data: await files.get(audio.file)!.read() })
       report.songAudioAdded++
+      const backing = audio.backing
+      if (backing) {
+        const data = await files.get(backing.file)!.read()
+        await saveSongAudio(songId, { name: backing.name, type: backing.type, data }, now, 'backing', { offsetMs: backing.offsetMs, bandHash: band.hash })
+      }
     } catch (error) {
       if (!(error instanceof ZipError)) throw error
     }

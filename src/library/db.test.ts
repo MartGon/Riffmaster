@@ -19,6 +19,12 @@ import {
   restoreOriginal,
   saveEditedSong,
   saveSongSettings,
+  db,
+  deleteSongAudio,
+  moveSongAudio,
+  saveSongAudio,
+  songAudioData,
+  songAudioInfo,
 } from './db'
 import type { TakeRecord } from './types'
 
@@ -221,5 +227,57 @@ describe('edited songs', () => {
     await deleteSong(added.id)
     expect(await hasOriginal(added.id)).toBe(false)
     expect(await saveEditedSong(added.id, file('again'), { title: 'A', artist: '' })).toBeNull()
+  })
+})
+
+describe("a song's recording and its version without guitar", () => {
+  const band = (text: string) => ({ name: `${text}.mp3`, type: 'audio/mpeg', data: file(text) })
+  async function withBoth(id: string) {
+    const kept = await saveSongAudio(id, band('band'))
+    await saveSongAudio(id, band('no guitar'), 1000, 'backing', { offsetMs: 40, bandHash: kept.hash })
+    return kept
+  }
+
+  it('keeps the version without guitar while the same recording is added again, and drops it for another', async () => {
+    await withBoth('s1')
+    await saveSongAudio('s1', band('band'))
+    expect(await songAudioInfo('s1', 'backing')).toMatchObject({ offsetMs: 40 })
+    await saveSongAudio('s1', band('another band'))
+    expect(await songAudioInfo('s1', 'backing')).toBeUndefined()
+    expect(await songAudioData('s1', 'backing')).toBeUndefined()
+  })
+
+  it('removes the version without guitar alone, or with the recording', async () => {
+    await withBoth('s1')
+    await deleteSongAudio('s1', 'backing')
+    expect(await songAudioInfo('s1')).toBeDefined()
+    expect(await songAudioInfo('s1', 'backing')).toBeUndefined()
+    await withBoth('s1')
+    await deleteSongAudio('s1')
+    expect(await songAudioInfo('s1')).toBeUndefined()
+    expect(await songAudioInfo('s1', 'backing')).toBeUndefined()
+  })
+
+  it('goes with the song, and moves with the recording to a song it is merged into', async () => {
+    const added = await addSong(song('A'))
+    await withBoth(added.id)
+    const moved = async (from: string, to: string) => {
+      const tx = (await db()).transaction(['songs', 'files', 'takes', 'outbox', 'recordings', 'recordingAudio', 'songAudio', 'songAudioData', 'songBacking', 'songBackingData'], 'readwrite')
+      await moveSongAudio(tx, from, to)
+      await tx.done
+    }
+    await moved(added.id, 'twin')
+    expect(await songAudioInfo('twin', 'backing')).toMatchObject({ songId: 'twin', offsetMs: 40 })
+    expect(await songAudioInfo(added.id, 'backing')).toBeUndefined()
+    // Where the song has its own recording, neither comes along.
+    await withBoth('other')
+    await saveSongAudio('third', band('third'))
+    await moved('other', 'third')
+    expect(await songAudioInfo('third', 'backing')).toBeUndefined()
+    expect(await songAudioInfo('other')).toBeUndefined()
+
+    await withBoth(added.id)
+    await deleteSong(added.id)
+    expect(await songAudioInfo(added.id, 'backing')).toBeUndefined()
   })
 })
