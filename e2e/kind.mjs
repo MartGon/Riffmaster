@@ -1,0 +1,73 @@
+// The library's Songs / Exercises filter: shown only with both kinds, ticked
+// boxes with counts, one always ticked, kept after opening a tab, and inside a list.
+// Needs the dev server (APP_URL, default port 5199) and samples/californication.gp.
+import { chromium } from 'playwright-core'
+const APP = process.env.APP_URL ?? 'http://localhost:5199/'
+const out = new URL('.', import.meta.url).pathname
+const results = []
+const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? `  (${extra})` : ''}`) }
+const browser = await chromium.launch({ executablePath: '/usr/bin/brave-browser', headless: true })
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
+const errors = []
+page.on('pageerror', (e) => errors.push(String(e)))
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+page.on('dialog', (d) => d.accept())
+await page.goto(APP)
+await page.waitForSelector('.library-empty')
+for (let i = 0; i < 2; i++) {
+  await page.click('.library-buttons button:has-text("Exercises")')
+  await page.waitForSelector('dialog[open] select[name=exercise]')
+  const v = await page.$eval(`dialog[open] select[name=exercise] option:nth-child(${i + 2})`, (o) => o.value)
+  await page.selectOption('dialog[open] select[name=exercise]', v)
+  await page.click('dialog[open] button[type=submit]')
+  await page.waitForFunction(() => !document.querySelector('.play')?.disabled, null, { timeout: 60000 })
+  await page.click('.topbar .button')
+  await page.waitForSelector('.song-open')
+}
+check('no filter with only exercises', (await page.$('.list-chips')) === null)
+await page.setInputFiles('input[type=file]', new URL('../samples/californication.gp', import.meta.url).pathname)
+await page.waitForFunction(() => !document.querySelector('.play')?.disabled, null, { timeout: 60000 })
+await page.click('.topbar .button')
+await page.waitForSelector('.list-chips')
+const rows = () => page.$$eval('.song-row-title', (l) => l.map((e) => e.textContent))
+const chips = await page.$$eval('.list-chips [aria-label=Show] label', (l) => l.map((e) => e.textContent.replace(/\s+/g, ' ').trim() + '=' + e.querySelector('input').checked))
+check('two ticked boxes with counts', chips.join('|') === 'Songs 1=true|Exercises 2=true', chips.join('|'))
+const box = (name) => page.getByRole('checkbox', { name: new RegExp(name) })
+await box('Exercises').uncheck()
+check('songs only', (await rows()).length === 1, (await rows()).join(' | '))
+await page.waitForTimeout(400)
+await page.screenshot({ path: out + 'kind-songs.png' })
+await box('Songs').click()
+check('the last ticked one stays ticked', (await box('Songs').isChecked()) && (await rows()).length === 1)
+await box('Exercises').check()
+check('both again', (await rows()).length === 3)
+await page.keyboard.press('Shift+Tab')
+await page.keyboard.press('Space')
+check('keyboard unticks songs', !(await box('Songs').isChecked()) && (await rows()).length === 2)
+// Kept after opening a tab and coming back.
+await page.click('.song-open')
+await page.waitForFunction(() => !document.querySelector('.play')?.disabled, null, { timeout: 60000 })
+await page.click('.topbar .button')
+await page.waitForSelector('.song-open')
+check('filter kept after opening a tab', (await rows()).length === 2)
+// With a list holding only the song.
+await box('Songs').check()
+await page.click(`button[aria-label="Lists for ${(await page.$$eval('.song-row', (l) => l.filter((r) => !r.querySelector('.song-tile.exercise')).map((r) => r.querySelector('.song-row-title').textContent)))[0]}"]`)
+await page.waitForSelector('dialog[open]')
+await page.fill('dialog[open] .new-list input', 'Gig')
+await page.click('dialog[open] .new-list button')
+await page.waitForTimeout(300)
+await page.click('dialog[open] button:has-text("Done")')
+await page.click('[aria-label=Lists] button:has-text("Gig")')
+await box('Songs').uncheck()
+const none = await page.textContent('.songs-none').catch(() => null)
+check('empty message in a list', none === 'No exercises in this list.', none)
+await page.screenshot({ path: out + 'kind-list.png' })
+await page.setViewportSize({ width: 390, height: 800 })
+await box('Songs').check()
+await page.waitForTimeout(300)
+await page.screenshot({ path: out + 'kind-phone.png' })
+check('no page errors', errors.length === 0, errors.join(' / '))
+await browser.close()
+console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED')
+process.exit(results.every(Boolean) ? 0 : 1)
