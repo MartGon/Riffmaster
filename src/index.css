@@ -1468,6 +1468,20 @@ select {
   font-weight: 600;
 }
 
+.trainer-focus strong {
+  color: var(--accent);
+}
+
+/* A result that scored the timing alone. */
+.practice-rhythm-mark {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
 /* Practice history */
 
 .history {
@@ -1612,6 +1626,10 @@ select {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.history-mistakes {
+  margin-top: 8px;
 }
 
 .history-share {

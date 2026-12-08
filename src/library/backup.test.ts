@@ -47,6 +47,7 @@ const take = (songId: string, at: number): Omit<TakeRecord, 'id'> => ({
   accuracy: 0.9,
   bars: { 0: { scored: 5, missed: 1, offTime: 1 }, 2: { scored: 5, missed: 0, offTime: 1 } },
   trainer: false,
+  rhythm: true,
   timing: { sitting: at, stringChange: { n: 4, ms: 12, spots: [1, 2] }, bias: { n: 9, ms: -5 } },
   durationMs: 30_000,
 })

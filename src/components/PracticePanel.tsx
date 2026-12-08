@@ -1,9 +1,10 @@
-import { type FocusEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type FocusEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { SongProgress } from '../practice/progress'
 import { takeTime as when } from '../lib/format'
 import type { ListenMix, ListenState } from '../practice/useListenBack'
 import type { TakeRecord } from '../library/types'
-import { TIMING_LEEWAYS, type TimingLeeway } from '../practice/matching'
+import { type ListenFor, TIMING_LEEWAYS, type TimingLeeway } from '../practice/matching'
+import { type MistakePassage, mistakePassages, passageName } from '../practice/history'
 import { noteName } from '../tuner/tuning'
 import { DELAY_SOURCE_TEXT, type TakeDetails } from '../practice/takeReport'
 import { timingHabits } from '../practice/tendencies'
@@ -17,21 +18,30 @@ import { TakeReportDialog } from './TakeReportDialog'
 
 const percent = (share: number) => `${Math.round(share * 100)}%`
 
+/** What a passage list says on a button's tooltip. */
+const mistakesTitle = (passages: MistakePassage[]) =>
+  `Repeats ${passages.map((passage) => `${passageName(passage)} from ${percent(passage.speed)}`).join(', ')} with the speed trainer, up to the written tempo`
+
 function Results({
   result,
   habit,
+  mistakes,
   onClear,
   onSave,
   onReport,
+  onMistakes,
 }: {
   result: PracticeResult
   /** The clearest timing habit in the latest takes, in words. */
   habit?: string
+  /** The bars that keep going wrong, to practise. */
+  mistakes: MistakePassage[]
   onClear: () => void
   /** Saves the take's recording for troubleshooting; absent when there is none. */
   onSave?: () => void
   /** Opens the note-by-note report of the take; absent when there is none. */
   onReport?: () => void
+  onMistakes: () => void
 }) {
   const { summary } = result
   return (
@@ -39,7 +49,8 @@ function Results({
       <div className="practice-score">
         <strong>{percent(summary.accuracy)}</strong>
         <span>
-          {summary.hit} of {summary.scored} notes
+          {summary.hit} of {summary.scored} {result.rhythm ? 'beats' : 'notes'}
+          {result.rhythm && <span className="practice-rhythm-mark">Timing only</span>}
         </span>
       </div>
       <ul className="practice-breakdown">
@@ -95,6 +106,12 @@ function Results({
         )}
       </details>
       <div className="practice-after">
+        {mistakes.length > 0 && (
+          <button type="button" className="toggle" title={mistakesTitle(mistakes)} onClick={onMistakes}>
+            <Icon name="up" />
+            Practise my mistakes
+          </button>
+        )}
         {onReport && (
           <button type="button" className="toggle" onClick={onReport}>
             Take report
@@ -150,10 +167,13 @@ interface Props {
   onClearHistory: () => void
   /** Makes a practice piece from the selected bars. */
   onDrill: () => void
+  /** Practises the bars that keep going wrong, one passage after another. */
+  onPractiseMistakes: (passages: MistakePassage[]) => void
 }
 
-export function PracticePanel({ state, actions, speed, drums, takes, progress, recorded, listening, onListen, onStopListening, onMix, onLoopBar, onClearHistory, onDrill }: Props) {
+export function PracticePanel({ state, actions, speed, drums, takes, progress, recorded, listening, onListen, onStopListening, onMix, onLoopBar, onClearHistory, onDrill, onPractiseMistakes }: Props) {
   const heard = takes.find((take) => take.id === listening.takeId)
+  const mistakes = useMemo(() => mistakePassages(takes), [takes])
   const [historyOpen, setHistoryOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [report, setReport] = useState<TakeDetails | null>(null)
@@ -209,12 +229,17 @@ export function PracticePanel({ state, actions, speed, drums, takes, progress, r
             <span className="practice-live" role="status">
               {recording
                 ? state.live
-                  ? `${state.live.hit} / ${state.live.total} notes`
+                  ? `${state.live.hit} / ${state.live.total} ${state.listen === 'rhythm' && state.kind === 'practice' ? 'beats' : 'notes'}`
                   : 'Listening…'
                 : // Between two rounds of the trainer: how the last one went.
                   state.result && `${state.result.summary.hit} of ${state.result.summary.scored} notes`}
             </span>
             {deaf && <span className="practice-message">Nothing heard: check the input.</span>}
+            {trainer.focus && (
+              <span className="practice-message trainer-focus" role="status">
+                <strong>{trainer.focus}</strong>
+              </span>
+            )}
             {trainer.status && (
               <span className="practice-message trainer-status" role="status">
                 {trainer.status}
@@ -376,6 +401,18 @@ export function PracticePanel({ state, actions, speed, drums, takes, progress, r
                 ))}
               </select>
             </label>
+            <label className="field inline">
+              <span>Listen for</span>
+              <select
+                value={state.listen}
+                disabled={busy}
+                title="Timing only counts any note played on the beat, muted strums and chugs too, for strumming parts. Wait mode always listens for the notes."
+                onChange={(event) => actions.setListen(event.target.value as ListenFor)}
+              >
+                <option value="notes">Notes and timing</option>
+                <option value="rhythm">Timing only</option>
+              </select>
+            </label>
             <label className="check">
               <input
                 type="checkbox"
@@ -484,6 +521,8 @@ export function PracticePanel({ state, actions, speed, drums, takes, progress, r
         <Results
           result={state.result}
           habit={timingHabits(takes)[0]?.text}
+          mistakes={mistakes}
+          onMistakes={() => onPractiseMistakes(mistakes)}
           onClear={actions.dismissResult}
           onSave={state.canSave ? actions.saveTake : undefined}
           onReport={state.canSave ? () => setReport(actions.takeDetails()) : undefined}
@@ -522,6 +561,8 @@ export function PracticePanel({ state, actions, speed, drums, takes, progress, r
           listening={listening}
           onListen={onListen}
           onLoopBar={onLoopBar}
+          mistakes={mistakes}
+          onPractiseMistakes={() => onPractiseMistakes(mistakes)}
           onClear={onClearHistory}
         />
       )}

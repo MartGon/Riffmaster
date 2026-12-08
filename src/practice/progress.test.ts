@@ -28,6 +28,11 @@ const clean = { scored: 4, missed: 0, offTime: 0 }
 const half = { scored: 4, missed: 2, offTime: 0 }
 
 describe('song progress', () => {
+  it('leaves out takes that scored timing alone', () => {
+    const takes = [take(0, { 0: half }), take(1, { 0: clean }, { rhythm: true })]
+    expect(barStandings(takes, 0)).toEqual([{ bar: 0, quality: 0.5, speed: 1 }])
+  })
+
   it('judges each bar by its first go on the last day it was played', () => {
     const takes = [take(0, { 0: half, 1: half }), take(1, { 0: half }), take(1, { 0: clean, 1: clean })]
     const standings = barStandings(takes, 0)

@@ -223,6 +223,7 @@ export default function App() {
     },
     reveal: actions.revealPosition,
     holdRange: actions.holdRange,
+    selectBars: (first, last) => actions.selectBars(first, last, false),
   })
   const editLayerRef = useRef<HTMLDivElement>(null)
   /** Whether the open song was edited and saved, so its first version can be restored. */
@@ -1572,6 +1573,10 @@ export default function App() {
           onMix={listen.actions.setMix}
           onDrill={startDrill}
           onLoopBar={(bar) => actions.selectBars(bar, bar, true)}
+          onPractiseMistakes={(passages) => {
+            actions.wake()
+            practice.actions.practiseMistakes(passages)
+          }}
           onClearHistory={() => {
             const id = songId
             const trackIndex = state.activeTrack

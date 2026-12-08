@@ -9,12 +9,12 @@ function detect(
   totalSec: number,
   noiseFloor = 0.001,
   rate = RATE,
-  options: { pickNoise?: number; attackSec?: number; gain?: number } = {},
+  options: { pickNoise?: number; attackSec?: number; gain?: number; everyAttack?: boolean } = {},
 ): DetectedNote[] {
   const audio = synthesize(notes, rate, totalSec, { noiseFloor, ...options })
   if (options.gain !== undefined) for (let i = 0; i < audio.length; i++) audio[i] *= options.gain
   const found: DetectedNote[] = []
-  const detector = new NoteDetector(rate, (note) => found.push(note))
+  const detector = new NoteDetector(rate, (note) => found.push(note), { everyAttack: options.everyAttack ?? false })
   // Feed in uneven blocks, as a browser would.
   for (let i = 0; i < audio.length; i += 128) detector.feed(audio.subarray(i, i + 128))
   detector.flush()
@@ -108,6 +108,15 @@ describe('NoteDetector', () => {
   it('does not report a sustained note more than once', () => {
     const found = detect([{ timeSec: 0.3, midi: 52 }], 3)
     expect(found).toHaveLength(1)
+  })
+
+  it('hears every muted strum in time when asked for every attack', () => {
+    // Eighth notes at 120 bpm: three chugs, a pitched note, three chugs.
+    const notes = Array.from({ length: 7 }, (_, i) => ({ timeSec: 0.3 + i * 0.25, midi: 40, muted: i !== 3, durationSec: 0.2 }))
+    const every = detect(notes, 2.6, 0.001, RATE, { everyAttack: true })
+    expect(every).toHaveLength(7)
+    every.forEach((note, i) => expect(Math.abs(note.timeSec - notes[i].timeSec)).toBeLessThan(0.02))
+    expect(Math.round(every[3].midi[0])).toBe(40)
   })
 
   it('works at 44.1 kHz', () => {

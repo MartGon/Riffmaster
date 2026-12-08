@@ -1,7 +1,7 @@
 import type { TakeRecord } from '../library/types'
 import { takeTime as when } from '../lib/format'
 import { Icon } from './Icon'
-import { summarizeHistory, troubleBars } from '../practice/history'
+import { type MistakePassage, passageName, summarizeHistory, troubleBars } from '../practice/history'
 import type { SongProgress } from '../practice/progress'
 import type { ListenState } from '../practice/useListenBack'
 import { timingAssessed, timingHabits } from '../practice/tendencies'
@@ -17,6 +17,9 @@ interface Props {
   listening: ListenState
   onListen: (take: TakeRecord) => void
   onLoopBar: (bar: number) => void
+  /** The bars that keep going wrong, as passages to practise. */
+  mistakes: MistakePassage[]
+  onPractiseMistakes: () => void
   onClear: () => void
 }
 
@@ -78,7 +81,7 @@ function Trend({ takes }: { takes: TakeRecord[] }) {
 }
 
 /** Practice history of one track: the trend, the latest takes and the bars that keep going wrong. */
-export function HistoryView({ takes, progress, disabled, recorded, listening, onListen, onLoopBar, onClear }: Props) {
+export function HistoryView({ takes, progress, disabled, recorded, listening, onListen, onLoopBar, mistakes, onPractiseMistakes, onClear }: Props) {
   if (takes.length === 0) {
     return (
       <div className="history">
@@ -139,6 +142,12 @@ export function HistoryView({ takes, progress, disabled, recorded, listening, on
               </td>
               <td>
                 {percent(take.accuracy)} of {take.scored}
+                {take.rhythm && (
+                  <span className="history-share" title="Scored for timing only">
+                    {' '}
+                    timing
+                  </span>
+                )}
               </td>
               <td>
                 {recorded.has(take.id) && (
@@ -179,6 +188,18 @@ export function HistoryView({ takes, progress, disabled, recorded, listening, on
                 </button>
               ))}
             </div>
+          )}
+          {mistakes.length > 0 && (
+            <button
+              type="button"
+              className="toggle history-mistakes"
+              disabled={disabled}
+              title={`Repeats ${mistakes.map((passage) => `${passageName(passage)} from ${percent(passage.speed)}`).join(', ')} with the speed trainer, up to the written tempo`}
+              onClick={onPractiseMistakes}
+            >
+              <Icon name="up" />
+              Practise my mistakes
+            </button>
           )}
         </div>
         <div className="timing-habits">

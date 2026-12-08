@@ -276,3 +276,44 @@ describe('a run-up before the scored notes', () => {
     expect(matchAfterRunUp(scored, runUp, played, 0, options).extraNotes).toBe(1)
   })
 })
+
+describe('timing only', () => {
+  const rhythm = matchOptionsFor('normal', 'rhythm')
+
+  it('counts any attack on the beat, whatever its pitch, and none that is off it', () => {
+    const expected = line(8)
+    // Wrong pitches throughout, one note late and one missing; a muted strum with no pitch.
+    const played: PlayedNote[] = expected
+      .map((note, i) => ({ timeMs: note.timeMs + 100 + (i === 2 ? 90 : 0), midi: i === 5 ? [] : [note.midi[0] + 3] }))
+      .filter((_, i) => i !== 6)
+    const notes = matchNotes(expected, played, 100, matchOptionsFor('normal'))
+    expect(notes.results.filter((r) => r.grade !== 'missed')).toHaveLength(0)
+    const timing = matchNotes(expected, played, 100, rhythm)
+    expect(timing.results.map((r) => r.grade)).toEqual(['onTime', 'onTime', 'late', 'onTime', 'onTime', 'onTime', 'missed', 'onTime'])
+    expect(timing.extraNotes).toBe(0)
+  })
+
+  it('takes a strum heard as several attacks as one beat', () => {
+    const chord: ExpectedNote[] = [{ timeMs: 1000, midi: [40, 47, 52] }]
+    const played: PlayedNote[] = [
+      { timeMs: 1100, midi: [] },
+      { timeMs: 1130, midi: [61] },
+      { timeMs: 1160, midi: [] },
+    ]
+    const { results, extraNotes } = matchNotes(chord, played, 100, rhythm)
+    expect(results[0].grade).toBe('onTime')
+    expect(extraNotes).toBe(0)
+  })
+
+  it('finds the delay from the attacks alone when no pitch fits', () => {
+    const expected = line(16)
+    const played = expected.map((note, i) => ({ timeMs: note.timeMs + 140 + jitter(i), midi: [] }))
+    expect(estimateLatency(expected, played)).toBeNull()
+    const estimate = estimateLatency(expected, played, { anyPitch: true })
+    expect(estimate?.latencyMs).toBeGreaterThan(125)
+    expect(estimate?.latencyMs).toBeLessThan(155)
+    // On a steady line a note earlier fits as well; a delay known from before decides.
+    const known = estimateLatency(expected, played, { anyPitch: true, preferMs: 380 })
+    expect(Math.abs((known?.latencyMs ?? 0) - 390)).toBeLessThan(20)
+  })
+})

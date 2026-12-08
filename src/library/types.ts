@@ -184,6 +184,11 @@ export interface TakeRecord {
   bars: Record<number, BarTally>
   /** Whether the take was a round of the speed trainer. */
   trainer: boolean
+  /**
+   * Set when the take scored timing alone, any note counting: it says how
+   * the rhythm went, not whether the notes were right.
+   */
+  rhythm?: boolean
   /** How the notes sat against each other. Missing in takes from before it was kept. */
   timing?: TimingTally
   /** How long the take lasted, in ms. Missing in takes from before it was kept. */

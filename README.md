@@ -36,6 +36,13 @@ offline once a song has been opened.
   marks for on time, early, late and missed. A chord counts when each of its notes is
   heard at an octave the tab writes it in, so a different chord is caught. Takes are kept as a history per song, with the
   bars that go wrong most.
+- **Timing only:** a practice setting that scores the rhythm and ignores the pitch, for
+  strumming parts and muted chugs. Any note on the beat counts, and muted notes in the tab
+  are expected too. These takes do not count towards a song's progress or the daily plan.
+- **Practise my mistakes:** one button, in the history and under a result, takes the bars
+  that went wrong most in your last takes and repeats each with the speed trainer. Each
+  passage starts at the tempo it last went cleanly (or below the one it went wrong at), and
+  the next one follows when it passes at the written tempo.
 - **Keyboard shortcuts:** Space plays, Home goes back to the start, the arrows move by bar
   (with Shift, by section), − and + change the tempo, L, M and C switch Loop, the metronome
   and the count-in; `?` lists them all.

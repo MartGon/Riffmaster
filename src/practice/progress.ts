@@ -22,7 +22,8 @@ export interface BarStanding {
 export function barStandings(takes: TakeRecord[], trackIndex: number): BarStanding[] {
   const latest = new Map<number, BarStanding & { day: number; at: number }>()
   for (const take of [...takes].sort((a, b) => a.at - b.at)) {
-    if (take.trackIndex !== trackIndex) continue
+    // A take that scored timing alone cannot say a bar's notes are right.
+    if (take.trackIndex !== trackIndex || take.rhythm) continue
     const day = practiceDay(take.at)
     for (const [key, tally] of Object.entries(take.bars)) {
       if (tally.scored === 0) continue

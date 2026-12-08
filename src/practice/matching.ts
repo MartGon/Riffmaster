@@ -33,6 +33,8 @@ export interface MatchOptions {
   windowMs: number
   /** Notes closer than this to their expected time count as on time. */
   onTimeMs: number
+  /** Timing only: any attack counts as the note due, whatever its pitch. */
+  rhythm?: boolean
 }
 
 const defaultMatchOptions: MatchOptions = {
@@ -40,6 +42,9 @@ const defaultMatchOptions: MatchOptions = {
   windowMs: 150,
   onTimeMs: 50,
 }
+
+/** What practice listens for: the notes and their timing, or the timing alone. */
+export type ListenFor = 'notes' | 'rhythm'
 
 /** How strictly timing is judged in practice. */
 export type TimingLeeway = 'strict' | 'normal' | 'relaxed' | 'loose'
@@ -56,9 +61,9 @@ export const TIMING_LEEWAYS: { id: TimingLeeway; label: string; onTimeMs: number
  * time; one within `windowMs` counts as played, early or late; further away
  * it counts as missed.
  */
-export function matchOptionsFor(leeway: TimingLeeway): MatchOptions {
+export function matchOptionsFor(leeway: TimingLeeway, listen: ListenFor = 'notes'): MatchOptions {
   const preset = TIMING_LEEWAYS.find((item) => item.id === leeway) ?? TIMING_LEEWAYS[1]
-  return { ...defaultMatchOptions, onTimeMs: preset.onTimeMs, windowMs: preset.windowMs }
+  return { ...defaultMatchOptions, onTimeMs: preset.onTimeMs, windowMs: preset.windowMs, rhythm: listen === 'rhythm' }
 }
 
 /** Longest a strum takes from its first string to its last (as STRUM_SEC in the detector). */
@@ -92,8 +97,12 @@ export function chordHeard(chord: number[], present: number[] | undefined): bool
   return [...classes.values()].every(Boolean)
 }
 
-/** Whether a played note can be the given beat: its pitch for a single note, the whole chord for a chord. */
-function fits(note: ExpectedNote, played: PlayedNote, tolerance: number): boolean {
+/**
+ * Whether a played note can be the given beat: its pitch for a single note,
+ * the whole chord for a chord, and anything at all when only timing counts.
+ */
+function fits(note: ExpectedNote, played: PlayedNote, tolerance: number, rhythm = false): boolean {
+  if (rhythm) return true
   if (isChord(note)) return chordHeard(note.midi, played.present)
   return pitchMatches(played.midi, note.midi[0], tolerance)
 }
@@ -137,6 +146,13 @@ export function estimateLatency(
      * true delay and the delay one note earlier or later look the same.
      */
     preferMs?: number
+    /**
+     * Pairs every played note with every expected one, whatever the pitch:
+     * for timing-only practice, where the pitch may not be heard at all. On
+     * a steady rhythm the delays a note apart fit as well, so `preferMs`
+     * matters more.
+     */
+    anyPitch?: boolean
   } = {},
 ): LatencyEstimate | null {
   const minMs = options.minMs ?? -150
@@ -156,7 +172,7 @@ export function estimateLatency(
       const delay = note.timeMs - scored[i].timeMs
       if (delay < minMs) break
       // A chord's attack is heard on one of its notes.
-      if (!scored[i].midi.some((midi) => pitchMatches(note.midi, midi, tolerance))) continue
+      if (!options.anyPitch && !scored[i].midi.some((midi) => pitchMatches(note.midi, midi, tolerance))) continue
       votes.push(delay)
       const bin = Math.floor((delay - minMs) / binMs)
       bins[bin]++
@@ -231,7 +247,7 @@ export function matchNotes(
     for (let p = first; p < played.length; p++) {
       const offset = played[p].timeMs - target
       if (offset > options.windowMs) break
-      if (fits(note, played[p], tolerance)) pairs.push({ e, p, offset, reserve: false })
+      if (fits(note, played[p], tolerance, options.rhythm)) pairs.push({ e, p, offset, reserve: false })
       else if (isChord(note) && note.midi.some((midi) => pitchMatches(played[p].midi, midi, tolerance))) {
         pairs.push({ e, p, offset, reserve: true })
       }
@@ -258,14 +274,14 @@ export function matchNotes(
     }
   }
   // A slow strum can be heard as several attacks, one per string or two.
-  // Those after a chord's own attack, on notes of the chord, belong to it
-  // and are not wrong extra notes.
+  // Those after a chord's own attack, on notes of the chord (on any string
+  // when only timing counts), belong to it and are not wrong extra notes.
   results.forEach((result, e) => {
     if (result.offsetMs === null || !isChord(expected[e])) return
     const at = expected[e].timeMs + latencyMs + result.offsetMs
     for (let p = 0; p < played.length; p++) {
       if (usedPlayed.has(p) || played[p].timeMs <= at || played[p].timeMs > at + STRUM_MS) continue
-      if (expected[e].midi.some((midi) => pitchMatches(played[p].midi, midi, tolerance))) usedPlayed.add(p)
+      if (options.rhythm || expected[e].midi.some((midi) => pitchMatches(played[p].midi, midi, tolerance))) usedPlayed.add(p)
     }
   })
   return { results, extraNotes: played.length - usedPlayed.size, usedPlayed }

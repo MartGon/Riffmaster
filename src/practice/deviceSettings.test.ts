@@ -36,4 +36,12 @@ describe('practice settings', () => {
     stored = JSON.stringify({ way: 'juggle' })
     expect(loadPracticeSettings().way).toBe('score')
   })
+
+  it('listens for the notes unless timing only was chosen', () => {
+    expect(loadPracticeSettings().listen).toBe('notes')
+    savePracticeSettings({ ...loadPracticeSettings(), listen: 'rhythm' })
+    expect(loadPracticeSettings().listen).toBe('rhythm')
+    stored = JSON.stringify({ listen: 'drums' })
+    expect(loadPracticeSettings().listen).toBe('notes')
+  })
 })

@@ -98,7 +98,8 @@ export function barMemories(takes: TakeRecord[], today: number): BarMemory[] {
   const days = new Map<number, Map<number, DaySession>>()
   for (const take of [...takes].sort((a, b) => a.at - b.at)) {
     const day = practiceDay(take.at)
-    if (day >= today) continue
+    // A take that scored timing alone cannot say a bar's notes are right.
+    if (day >= today || take.rhythm) continue
     for (const [key, tally] of Object.entries(take.bars)) {
       if (tally.scored === 0) continue
       const bar = Number(key)

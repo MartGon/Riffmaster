@@ -65,7 +65,8 @@ export function buildTimeMap(lookup: TickLookup): (tick: number) => number {
 /**
  * Lists the notes a track should play, in playback order, optionally limited
  * to a range of ticks. Times are in milliseconds at the given playback speed.
- * Rests, tied continuations, muted "dead" notes and grace notes are left out.
+ * Rests, tied continuations, muted "dead" notes and grace notes are left out;
+ * with `dead`, for practice that scores timing alone, muted notes are kept.
  * Pitches are shifted by `pitch` semitones, as the song is played.
  */
 export function collectExpected(
@@ -74,6 +75,7 @@ export function collectExpected(
   speed: number,
   range: { startTick: number; endTick: number } | null,
   pitch = 0,
+  options: { dead?: boolean } = {},
 ): TabNote[] {
   const timeAt = buildTimeMap(lookup)
   const byTick = new Map<number, TabNote>()
@@ -90,7 +92,7 @@ export function collectExpected(
         if (seen.has(key)) continue
         seen.add(key)
         if (beat.isRest || beat.graceType !== 0) continue
-        const notes = beat.notes.filter((note) => !note.isTieDestination && !note.isDead)
+        const notes = beat.notes.filter((note) => !note.isTieDestination && (options.dead || !note.isDead))
         if (notes.length === 0) continue
         let entry = byTick.get(tick)
         if (!entry) {

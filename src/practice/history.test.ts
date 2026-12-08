@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TakeRecord } from '../library/types'
-import { summarizeHistory, tallyBars, troubleBars } from './history'
+import { mistakePassages, passageName, summarizeHistory, tallyBars, troubleBars } from './history'
 import type { NoteGrade } from './matching'
 
 const results = (grades: NoteGrade[]) => grades.map((grade) => ({ grade, offsetMs: null }))
@@ -83,5 +83,45 @@ describe('summarizeHistory', () => {
 
   it('handles an empty history', () => {
     expect(summarizeHistory([])).toEqual({ takes: 0, best: null, last: null })
+  })
+})
+
+describe('mistakePassages', () => {
+  const bad = { scored: 4, missed: 2, offTime: 0 }
+  const shaky = { scored: 10, missed: 2, offTime: 1 }
+  const clean = { scored: 4, missed: 0, offTime: 0 }
+
+  it('plays neighbouring trouble bars together, in the order of the song', () => {
+    const takes = [take(1, { 3: bad, 5: bad, 12: bad, 20: shaky })]
+    expect(mistakePassages(takes, { limit: 4 }).map(({ first, last }) => [first, last])).toEqual([
+      [3, 5],
+      [12, 12],
+      [20, 20],
+    ])
+  })
+
+  it('starts each passage where its hardest bar last went cleanly, or below where it went wrong', () => {
+    const takes = [
+      take(1, { 3: clean, 4: clean }, { speed: 0.7 }),
+      take(2, { 3: bad, 4: shaky }, { speed: 1 }),
+      take(3, { 3: bad, 4: bad }, { speed: 1 }),
+      take(4, { 10: bad }, { speed: 0.8 }),
+      take(5, { 10: bad }, { speed: 0.8 }),
+    ]
+    expect(mistakePassages(takes)).toEqual([
+      { first: 3, last: 4, speed: 0.7 },
+      // Never clean, half of it wrong: 20% below.
+      { first: 10, last: 10, speed: 0.6 },
+    ])
+  })
+
+  it('starts below the written tempo even for a bar once clean at it', () => {
+    const takes = [take(1, { 7: clean }), take(2, { 7: bad }), take(3, { 7: bad })]
+    expect(mistakePassages(takes)).toEqual([{ first: 7, last: 7, speed: 0.9 }])
+  })
+
+  it('names one bar or several', () => {
+    expect(passageName({ first: 4, last: 4 })).toBe('bar 5')
+    expect(passageName({ first: 4, last: 6 })).toBe('bars 5–7')
   })
 })

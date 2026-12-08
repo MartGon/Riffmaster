@@ -6,6 +6,8 @@ export interface SynthNote {
   durationSec?: number
   /** Legato notes change pitch without a new pick attack. */
   legato?: boolean
+  /** A muted strum or chug: a short burst of noise with no pitch. `midi` is ignored. */
+  muted?: boolean
 }
 
 const midiToHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
@@ -43,6 +45,15 @@ export function synthesize(
 
   notes.forEach((note, index) => {
     const start = Math.round(note.timeSec * sampleRate)
+    if (note.muted) {
+      // Pick and string noise that dies away in a few tens of milliseconds.
+      const end = Math.min(out.length, start + Math.round(0.06 * sampleRate))
+      for (let i = start; i < end; i++) {
+        const t = (i - start) / sampleRate
+        out[i] += 0.5 * random() * Math.exp(-t / 0.012)
+      }
+      return
+    }
     const hz = midiToHz(note.midi)
     const next = notes[index + 1]
     // A legato note takes over from the one before it, which stops ringing.

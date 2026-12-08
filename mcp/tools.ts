@@ -338,6 +338,7 @@ function takeRow(take: TakeRecord, titles: Map<string, string>) {
     notes: { scored: take.scored, on_time: take.onTime, early: take.early, late: take.late, missed: take.missed },
     minutes: take.durationMs === undefined ? undefined : minutes(take.durationMs),
     speed_trainer: take.trainer || undefined,
+    timing_only: take.rhythm || undefined,
   }
 }
 

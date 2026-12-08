@@ -354,6 +354,7 @@ function cleanTake(value: unknown): TakeRecord | null {
     bars,
     trainer: value.trainer === true,
   }
+  if (value.rhythm === true) take.rhythm = true
   const timing = cleanTiming(value.timing)
   if (timing) take.timing = timing
   const duration = time(value.durationMs)

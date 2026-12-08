@@ -1,4 +1,4 @@
-import { TIMING_LEEWAYS, type TimingLeeway } from './matching'
+import { type ListenFor, TIMING_LEEWAYS, type TimingLeeway } from './matching'
 import { defaultTrainerSettings, TRAINER_STEPS, TRAINER_THRESHOLDS, type TrainerSettings } from './trainer'
 
 /** How the delay between the tab and the microphone is worked out. */
@@ -25,6 +25,8 @@ export interface PracticeSettings {
   liveMarks: boolean
   /** How strictly timing is judged. */
   leeway: TimingLeeway
+  /** Whether takes score the notes and their timing, or the timing alone. */
+  listen: ListenFor
 }
 
 const KEY = 'riffmaster.practice'
@@ -37,6 +39,7 @@ const defaults: PracticeSettings = {
   trainer: { ...defaultTrainerSettings },
   liveMarks: true,
   leeway: 'normal',
+  listen: 'notes',
 }
 
 /** Before there was a choice of three, the trainer was a setting of its own that was on or off. */
@@ -67,6 +70,7 @@ export function loadPracticeSettings(): PracticeSettings {
       trainer: readTrainer(stored.trainer),
       liveMarks: stored.liveMarks !== false,
       leeway: TIMING_LEEWAYS.some((item) => item.id === stored.leeway) ? stored.leeway! : 'normal',
+      listen: stored.listen === 'rhythm' ? 'rhythm' : 'notes',
     }
   } catch {
     return { ...defaults, trainer: { ...defaultTrainerSettings } }

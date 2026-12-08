@@ -15,11 +15,12 @@ import {
 } from './deviceSettings'
 import { buildTimeMap, collectExpected, type TabNote } from './expectedNotes'
 import type { Mark } from './grades'
-import { MIN_NOTES_TO_RECORD, tallyBars } from './history'
+import { MIN_NOTES_TO_RECORD, type MistakePassage, passageName, tallyBars } from './history'
 import { colourNotes, MarkLayer } from './marks'
 import {
   estimateLatency,
   isScored,
+  type ListenFor,
   matchAfterRunUp,
   matchOptionsFor,
   type NoteGrade,
@@ -44,6 +45,8 @@ export interface PracticeResult {
   latencyMs: number
   /** Where that delay came from. */
   latencySource: 'measured' | 'estimated' | 'remembered' | 'none'
+  /** The take scored timing alone. */
+  rhythm: boolean
 }
 
 /** What a finished take adds to the song's practice history. */
@@ -64,6 +67,8 @@ export interface PracticeOptions {
   reveal: () => void
   /** Tells the player what the playback range should go back to while a take has widened it; null when it no longer has. */
   holdRange: (held: { range: { startTick: number; endTick: number } | null } | null) => void
+  /** Selects bars as the section to play, without turning Loop on. */
+  selectBars: (first: number, last: number) => void
 }
 
 export interface TrainerState extends TrainerSettings {
@@ -72,6 +77,8 @@ export interface TrainerState extends TrainerSettings {
   round: number
   /** How the last round went and what comes next, in words. */
   status: string | null
+  /** While practising your mistakes: which passage, such as "Your mistakes, 1 of 3: bar 12". */
+  focus: string | null
 }
 
 export interface PracticeState {
@@ -105,6 +112,8 @@ export interface PracticeState {
   trainer: TrainerState
   /** How strictly timing is judged. */
   leeway: TimingLeeway
+  /** Whether takes score the notes and their timing, or the timing alone. */
+  listen: ListenFor
   /**
    * While practising with Loop on: each pass round the loop is scored on its
    * own. Accuracy of every finished pass of the current take, oldest first.
@@ -150,8 +159,9 @@ const initialState: PracticeState = {
   result: null,
   marked: false,
   liveMarks: true,
-  trainer: { threshold: 0.9, step: 0.05, running: false, round: 0, status: null },
+  trainer: { threshold: 0.9, step: 0.05, running: false, round: 0, status: null, focus: null },
   leeway: 'normal',
+  listen: 'notes',
   passes: [],
   pass: 0,
   canSave: false,
@@ -160,6 +170,19 @@ const initialState: PracticeState = {
 }
 
 const percent = (share: number) => `${Math.round(share * 100)}%`
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** "bar 3, bars 7–8 and bar 12". */
+function listNames(passages: MistakePassage[]): string {
+  const names = passages.map(passageName)
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+/** Which passage of your mistakes is under way, in words. */
+function drillFocus(drill: { passages: MistakePassage[]; index: number }): string {
+  const where = passageName(drill.passages[drill.index])
+  return drill.passages.length === 1 ? `Your mistakes: ${where}` : `Your mistakes, ${drill.index + 1} of ${drill.passages.length}: ${where}`
+}
 
 /** Pause between two rounds of the speed trainer, in ms. */
 const TRAINER_PAUSE_MS = 2500
@@ -252,6 +275,8 @@ interface Take {
   /** The latest scored pass, kept for the end of a looped take. */
   lastOutcome: PassOutcome | null
   speed: number
+  /** Scores the timing alone: any note counts, and muted notes are expected too. */
+  rhythm: boolean
   /** When Start was pressed; the passes and trainer rounds of one press share it. */
   sitting: number
   /** Semitones the song was shifted by when the take began. */
@@ -339,6 +364,7 @@ export function usePractice(
       mode: settings.mode,
       liveMarks: settings.liveMarks,
       leeway: settings.leeway,
+      listen: settings.listen,
       trainer: { ...initialState.trainer, ...settings.trainer },
     }
   })
@@ -352,6 +378,8 @@ export function usePractice(
     timer: number | null
     /** The ticks round 1 played, so later rounds play the same notes. */
     range?: { startTick: number; endTick: number }
+    /** Practising your mistakes: the passages, one after another, and the one under way. */
+    drill?: { passages: MistakePassage[]; index: number }
   }>({
     running: false,
     round: 0,
@@ -547,7 +575,7 @@ export function usePractice(
 
     const settings = loadPracticeSettings()
     const measured = settings.measured[mic.deviceId]
-    const options = matchOptionsFor(settings.leeway)
+    const options = matchOptionsFor(settings.leeway, take.rhythm ? 'rhythm' : 'notes')
 
     // The notes every pass has reached, on the shared timeline.
     const timeline: { note: TabNote; pass: number; timeMs: number; midi: number[] }[] = []
@@ -573,9 +601,12 @@ export function usePractice(
     }))
 
     const allNotes = [...timeline, ...runUpLine].sort((a, b) => a.timeMs - b.timeMs)
-    const estimate = estimateLatency(allNotes, played, {
-      preferMs: measured ?? settings.learned[mic.deviceId],
-    })
+    const preferMs = measured ?? settings.learned[mic.deviceId]
+    let estimate = estimateLatency(allNotes, played, { preferMs })
+    // Pitches line the playing up with the tab best. When only timing
+    // counts they may not be heard at all, and every attack is used instead.
+    const byPitch = estimate !== null
+    if (!estimate && take.rhythm) estimate = estimateLatency(allNotes, played, { preferMs, anyPitch: true })
     let latencyMs = 0
     let latencySource: PracticeResult['latencySource'] = 'none'
     if (take.kind === 'practice' && settings.mode === 'measured' && measured !== undefined) {
@@ -681,7 +712,7 @@ export function usePractice(
     }
     // Where a moment of this pass's song is in the audio heard, in seconds, the delay included.
     const heardAt = (songMs: number) => wavSec(songMs + (shift[own] ?? 0) + latencyMs)
-    return { expected, results: ownResults, extraNotes, latencyMs, latencySource, estimate, heardAt }
+    return { expected, results: ownResults, extraNotes, latencyMs, latencySource, estimate, byPitch, heardAt }
   }, [])
 
   /** Ends the speed trainer, cancelling a round that is waiting to start. */
@@ -690,10 +721,24 @@ export function usePractice(
     if (run.timer !== null) window.clearTimeout(run.timer)
     trainerRef.current = { running: false, round: 0, timer: null }
     setState((s) =>
-      s.trainer.running || s.trainer.status !== status
-        ? { ...s, trainer: { ...s.trainer, running: false, round: 0, status } }
+      s.trainer.running || s.trainer.status !== status || s.trainer.focus !== null
+        ? { ...s, trainer: { ...s.trainer, running: false, round: 0, status, focus: null } }
         : s,
     )
+  }, [])
+
+  /**
+   * Selects a passage of your mistakes and sets its tempo. Returns the ticks
+   * it covers, or null when the song no longer has those bars.
+   */
+  const nextPassage = useCallback((passage: MistakePassage) => {
+    const api = apiRef.current
+    const count = api?.score?.masterBars.length ?? 0
+    if (!api || passage.first >= count) return null
+    optionsRef.current.selectBars(passage.first, Math.min(passage.last, count - 1))
+    optionsRef.current.setSpeed(passage.speed)
+    const range = api.playbackRange
+    return range ? { startTick: range.startTick, endTick: range.endTick } : null
   }, [])
 
   // `start` and `complete` call each other across the pause between trainer rounds.
@@ -718,7 +763,8 @@ export function usePractice(
     (take: Take, pass: Pass, mic: MicInput, final: boolean) => {
       const scored = score(take, pass, mic, final)
       if (!scored || scored.expected.filter(isScored).length === 0) return null
-      if (scored.latencySource === 'estimated' && scored.estimate && scored.estimate.support >= 8) {
+      // A delay found from timing alone may be a note out, and is not remembered.
+      if (scored.latencySource === 'estimated' && scored.byPitch && scored.estimate && scored.estimate.support >= 8) {
         const learned = Math.round(scored.estimate.latencyMs)
         updateSettings((s) => {
           s.learned[mic.deviceId] = learned
@@ -753,11 +799,12 @@ export function usePractice(
             accuracy: summary.accuracy,
             bars: tallyBars(bars, scored.results),
             trainer: trainerRef.current.running,
+            ...(take.rhythm ? { rhythm: true } : {}),
             // Time spent playing; a pass left running for ages is not all practice.
             durationMs: Math.round(Math.min(30 * 60_000, Math.max(0, (pass.endedAt ?? performance.now()) - pass.startedAt))),
             // With a delay that may be a note out, who is early and who is late cannot be told.
             timing:
-              scored.latencySource === 'measured' || (scored.latencySource === 'estimated' && !scored.estimate?.ambiguous)
+              scored.latencySource === 'measured' || (scored.latencySource === 'estimated' && scored.byPitch && !scored.estimate?.ambiguous)
                 ? tallyTiming(
                     scored.expected.map((note, index) => {
                       const single = note.notes.length === 1 ? note.notes[0] : null
@@ -779,7 +826,7 @@ export function usePractice(
         )
       }
       const outcome: PassOutcome = {
-        result: { summary, latencyMs: Math.round(scored.latencyMs), latencySource: scored.latencySource },
+        result: { summary, latencyMs: Math.round(scored.latencyMs), latencySource: scored.latencySource, rhythm: take.rhythm },
         grades,
       }
       take.lastOutcome = outcome
@@ -898,8 +945,32 @@ export function usePractice(
     const summary = outcome.result.summary
     const trainer = loadPracticeSettings().trainer
     const result = trainerOutcome(take.speed, summary.accuracy, trainer)
+    const drill = run.drill
+    if (result.finished && drill && drill.index + 1 < drill.passages.length) {
+      // On to the next passage of your mistakes, from its own tempo.
+      const done = drill.passages[drill.index]
+      const next = drill.passages[++drill.index]
+      const range = nextPassage(next)
+      if (!range) {
+        endTrainer(null)
+        return
+      }
+      run.range = range
+      run.round = 1
+      const status = `${capital(passageName(done))} passed at the written tempo. Next, ${passageName(next)} from ${percent(next.speed)}.`
+      run.timer = window.setTimeout(() => {
+        run.timer = null
+        void startRef.current('practice', true)
+      }, TRAINER_PAUSE_MS)
+      setState((s) => ({ ...s, trainer: { ...s.trainer, running: true, round: 1, status, focus: drillFocus(drill) } }))
+      return
+    }
     if (result.finished) {
-      endTrainer(`Trainer finished: you passed at ${percent(take.speed)} of the written tempo.`)
+      endTrainer(
+        drill
+          ? `Your mistakes are done: ${listNames(drill.passages)} passed at the written tempo.`
+          : `Trainer finished: you passed at ${percent(take.speed)} of the written tempo.`,
+      )
       return
     }
     if (result.nextSpeed !== take.speed) optionsRef.current.setSpeed(result.nextSpeed)
@@ -912,7 +983,7 @@ export function usePractice(
       void startRef.current('practice', true)
     }, TRAINER_PAUSE_MS)
     setState((s) => ({ ...s, trainer: { ...s.trainer, running: true, round: run.round, status } }))
-  }, [api, completePass, endTrainer, evaluate, paintMarked, patch, score, updateSettings])
+  }, [api, completePass, endTrainer, evaluate, nextPassage, paintMarked, patch, score, updateSettings])
 
   /**
    * Ends the take once playback has stopped. Scoring waits a moment first:
@@ -976,7 +1047,9 @@ export function usePractice(
       }
       // Read from the player itself: the trainer may have changed the speed a moment ago.
       const speed = api.playbackSpeed
-      const expected = collectExpected(lookup, track.index, speed, range, current.pitch)
+      const settings = loadPracticeSettings()
+      const rhythm = kind === 'practice' && settings.listen === 'rhythm'
+      const expected = collectExpected(lookup, track.index, speed, range, current.pitch, { dead: rhythm })
       const timeAt = buildTimeMap(lookup)
       if (expected.filter(isScored).length === 0) {
         endTrainer(null)
@@ -989,7 +1062,6 @@ export function usePractice(
         playInstead(`${nothing}, so the song just plays.`)
         return
       }
-      const settings = loadPracticeSettings()
       if (kind === 'practice' && !nextRound && wayRef.current === 'trainer') {
         trainerRef.current = { running: true, round: 1, timer: null, range }
         setState((s) => ({ ...s, trainer: { ...s.trainer, running: true, round: 1, status: null } }))
@@ -1041,9 +1113,12 @@ export function usePractice(
         trackIndex: track.index,
         strings: track.staves[0]?.tuning.length ?? 0,
         expected,
-        runUp: runUp === null ? [] : collectExpected(lookup, track.index, speed, { startTick: runUp, endTick: range.startTick }, current.pitch),
+        runUp:
+          runUp === null
+            ? []
+            : collectExpected(lookup, track.index, speed, { startTick: runUp, endTick: range.startTick }, current.pitch, { dead: rhythm }),
         played,
-        detector: new NoteDetector(mic.sampleRate, (note) => played.push(note)),
+        detector: new NoteDetector(mic.sampleRate, (note) => played.push(note), { everyAttack: rhythm }),
         audio: [],
         audioSamples: 0,
         report: null,
@@ -1054,6 +1129,7 @@ export function usePractice(
         loopMs: (timeAt(range.endTick) - timeAt(playStart)) / speed,
         lastOutcome: null,
         speed,
+        rhythm,
         sitting: sittingRef.current,
         pitch: current.pitch,
         sawPlaying: false,
@@ -1526,6 +1602,27 @@ export function usePractice(
         })
         patch({ leeway })
       },
+      setListen: (listen: ListenFor) => {
+        updateSettings((s) => {
+          s.listen = listen
+        })
+        patch({ listen })
+      },
+      /**
+       * Practises the bars that keep going wrong: each passage with the speed
+       * trainer, from its own tempo up to the written one, then the next.
+       */
+      practiseMistakes: (passages: MistakePassage[]) => {
+        if (passages.length === 0 || takeRef.current || waitRef.current || waitStarting.current) return
+        endTrainer(null)
+        sittingRef.current = Date.now()
+        const drill = { passages, index: 0 }
+        const range = nextPassage(passages[0])
+        if (!range) return
+        trainerRef.current = { running: true, round: 1, timer: null, range, drill }
+        setState((s) => ({ ...s, trainer: { ...s.trainer, running: true, round: 1, status: null, focus: drillFocus(drill) } }))
+        void start('practice', true)
+      },
       setTrainer: (change: Partial<TrainerSettings>) => {
         const settings = updateSettings((s) => {
           s.trainer = { ...s.trainer, ...change }
@@ -1567,7 +1664,7 @@ export function usePractice(
         return take && report ? describeTake(report, inputLevel(take.audio)) : null
       },
     }),
-    [abortTake, clearMarks, closeMic, endTrainer, endWait, openMic, patch, showWaitStep, start, startWait, stop, updateSettings],
+    [abortTake, clearMarks, closeMic, endTrainer, endWait, nextPassage, openMic, patch, showWaitStep, start, startWait, stop, updateSettings],
   )
 
   return { state, actions }

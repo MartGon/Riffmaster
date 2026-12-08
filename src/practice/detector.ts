@@ -6,7 +6,8 @@ export interface DetectedNote {
   timeSec: number
   /**
    * MIDI pitches the note could be, the most likely first. Usually one;
-   * a second appears when the octave is ambiguous.
+   * a second appears when the octave is ambiguous. Empty for an attack with
+   * no pitch to read, which is reported only with `everyAttack`.
    */
   midi: number[]
   /**
@@ -32,6 +33,11 @@ export interface DetectorOptions {
   minGapSec: number
   /** How sure a pitch reading must be, from 0 to 1, to follow hammer-ons and slides. */
   clarity: number
+  /**
+   * Reports an attack whose pitch cannot be read too, with no pitches: a
+   * muted strum or a chug, for practice that scores the timing alone.
+   */
+  everyAttack: boolean
 }
 
 export const defaultDetectorOptions: DetectorOptions = {
@@ -41,6 +47,7 @@ export const defaultDetectorOptions: DetectorOptions = {
   onsetRatio: 4,
   minGapSec: 0.07,
   clarity: 0.9,
+  everyAttack: false,
 }
 
 const HOP = 256
@@ -282,7 +289,10 @@ export class NoteDetector {
     let length = Math.min(FFT_SIZE, limit - start)
     if (this.pending.length === 1 && length < FFT_SIZE && !force) return false
     this.pending.shift()
-    if (length < MIN_ANALYSIS) return true
+    if (length < MIN_ANALYSIS) {
+      if (this.options.everyAttack) this.onNote({ timeSec: onset / this.sampleRate, midi: [] })
+      return true
+    }
 
     const after = magnitudeSpectrum(this.copy(start, length))
     const beforeLength = Math.min(length, onset - Math.max(0, this.frames - RING), onset)
@@ -303,6 +313,8 @@ export class NoteDetector {
       const note: DetectedNote = { timeSec: onset / this.sampleRate, midi }
       this.chords.push({ note, start })
       this.onNote(note)
+    } else if (this.options.everyAttack) {
+      this.onNote({ timeSec: onset / this.sampleRate, midi: [] })
     }
     return true
   }
