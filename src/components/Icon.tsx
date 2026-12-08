@@ -121,6 +121,14 @@ const paths = {
     </>
   ),
   exercise: <path d="M7 7.5v9M17 7.5v9M3.5 10v4M20.5 10v4M7 12h10" />,
+  /** Find the note: aim for one note, against the clock. */
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+    </>
+  ),
   edit: (
     <>
       <path d="M4 20h4L19 9l-4-4L4 16z" />

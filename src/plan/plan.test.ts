@@ -95,8 +95,19 @@ describe('the plan', () => {
     for (const minutes of [10, 20, 30, 45, 60]) {
       const steps = buildPlan([song('a')], takes, noon(20), minutes, warm)
       expect(steps[0].kind).toBe('warmup')
-      expect(steps.reduce((sum, step) => sum + step.minutes, 0)).toBeLessThanOrEqual(minutes)
+      expect(steps.reduce((sum, step) => sum + step.minutes, 0)).toBe(minutes)
     }
+  })
+
+  it('fills the session even with little to work on', () => {
+    const total = (steps: { minutes: number }[]) => steps.reduce((sum, step) => sum + step.minutes, 0)
+    // One song never played: a warm-up and its first bars.
+    expect(total(buildPlan([song('a')], [], noon(20), 20, warm))).toBe(20)
+    expect(total(buildPlan([song('a')], [], noon(20), 45, warm))).toBe(45)
+    // Only old material that is due: the reviews take the time.
+    const reviews = buildPlan([song('a')], [take(10, { 0: [8, 0] }), take(12, { 0: [8, 0] })], noon(20), 20, warm)
+    expect(reviews.map((step) => step.kind)).toEqual(['warmup', 'review'])
+    expect(total(reviews)).toBe(20)
   })
 
   it('puts the weakest passage first and joins neighbouring bars', () => {

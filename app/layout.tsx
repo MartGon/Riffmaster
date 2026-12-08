@@ -14,6 +14,9 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   colorScheme: 'light dark',
+  // The page reaches under an iPhone's notch and home indicator; the CSS keeps
+  // the controls clear of them with env(safe-area-inset-*).
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {

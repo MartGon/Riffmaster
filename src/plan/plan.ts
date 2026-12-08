@@ -317,12 +317,20 @@ export function buildPlan(
     left -= NEW_MINUTES
   }
 
-  // Spare time goes to the steps that are about learning something.
+  // Spare time goes to the steps that are about learning something, up to a
+  // length each. Time still left over (little in the library to work on) goes
+  // round them again past that length, or to the reviews if there is nothing
+  // to learn, so the plan always fills the session chosen.
   const growing = [...focus, ...learn]
   for (let index = 0; left > 0 && growing.some((step) => step.minutes < MAX_STEP_MINUTES); index++) {
     const step = growing[index % growing.length]
     if (step.minutes >= MAX_STEP_MINUTES) continue
     step.minutes++
+    left--
+  }
+  const rest = growing.length > 0 ? growing : review
+  for (let index = 0; left > 0 && rest.length > 0; index++) {
+    rest[index % rest.length].minutes++
     left--
   }
 

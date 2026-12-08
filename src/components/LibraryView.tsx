@@ -142,6 +142,7 @@ export function LibraryView({
   if (songs.length === 0) {
     return (
       <div className="library library-empty">
+        <p className="library-tagline">Master your favorite riffs, and then prove it.</p>
         <h1>Add a tab to start playing</h1>
         <p>Drop files here, or pick them from your device. They are saved in this browser.</p>
         <div className="library-buttons">
@@ -162,7 +163,7 @@ export function LibraryView({
             Exercises
           </button>
           <button type="button" className="button" disabled={busy} onClick={onFindNote}>
-            <Icon name="exercise" />
+            <Icon name="target" />
             Find the note
           </button>
         </div>
@@ -192,7 +193,7 @@ export function LibraryView({
             Exercises
           </button>
           <button type="button" className="button" disabled={busy} onClick={onFindNote}>
-            <Icon name="exercise" />
+            <Icon name="target" />
             Find the note
           </button>
           <button type="button" className="button" disabled={busy} onClick={onFindOnline}>

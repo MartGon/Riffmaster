@@ -759,18 +759,39 @@ export default function App() {
     savePrefs({ showSidebar: !sidebarShown })
   }
   const sidebarOpen = narrow ? tracksOpen : sidebarShown
-  // Escape puts the slide-over panel away, unless a dialog opened from it has the key.
   const drawerOpen = narrow && tracksOpen
+  // Escape puts away what is on top: a dialog or a popup menu handles it
+  // itself, then the slide-over panel, then the practice panel (which ends a
+  // take in progress, as closing it with its button does). The keyboard goes
+  // back to the button that opened what was closed.
+  const escape = useRef<() => boolean>(() => false)
   useEffect(() => {
-    if (!drawerOpen) return
+    escape.current = () => {
+      const back = (area: Element | null, selector: string) => {
+        if (area?.contains(document.activeElement)) document.querySelector<HTMLElement>(selector)?.focus()
+      }
+      if (drawerOpen) {
+        setTracksOpen(false)
+        back(sidebar.current, '.tracks-toggle')
+        return true
+      }
+      if (practice.state.open) {
+        const panel = document.querySelector('section.practice')
+        practice.actions.closePanel()
+        back(panel, '.transport button[title="Practice"]')
+        return true
+      }
+      return false
+    }
+  })
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return
-      setTracksOpen(false)
-      if (sidebar.current?.contains(document.activeElement)) document.querySelector<HTMLElement>('.tracks-toggle')?.focus()
+      if (escape.current()) event.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [drawerOpen])
+  }, [])
   const currentSection = sectionAtBar(state.sections, state.currentBar)
 
   const toggleFingering = () => {
