@@ -14,6 +14,7 @@ import type { PracticeWay } from './practice/deviceSettings'
 import { useListenBack } from './practice/useListenBack'
 import { ChoiceDialog, FormDialog } from './components/FormDialog'
 import { Fretboard } from './components/Fretboard'
+import { ChordStrip } from './components/ChordStrip'
 import { Icon } from './components/Icon'
 import { type LibraryKind, LibraryView } from './components/LibraryView'
 import { NewTabDialog } from './components/NewTabDialog'
@@ -284,6 +285,7 @@ export default function App() {
   )
   const tuner = useTuner(guitarTuning)
   const [fretboardOpen, setFretboardOpen] = useState(() => loadPrefs().showFretboard)
+  const [chordsOpen, setChordsOpen] = useState(() => loadPrefs().showChords)
   const [volumesShown, setVolumesShown] = useState(() => loadPrefs().showVolumes)
   // The panel beside the tab on a wide screen, and the parts of it that fold.
   const [sidebarShown, setSidebarShown] = useState(() => loadPrefs().showSidebar)
@@ -635,6 +637,12 @@ export default function App() {
   const toggleFretboard = () => {
     setFretboardOpen((open) => {
       savePrefs({ showFretboard: !open })
+      return !open
+    })
+  }
+  const toggleChords = () => {
+    setChordsOpen((open) => {
+      savePrefs({ showChords: !open })
       return !open
     })
   }
@@ -1414,19 +1422,31 @@ export default function App() {
             </>
           )}
         </aside>
-        <main className="viewport" ref={viewportRef}>
-          {!ready && (
-            <div className="empty">
-              <p>Opening…</p>
-            </div>
+        <div className="tab-column">
+          {ready && chordsOpen && (
+            <ChordStrip
+              api={api}
+              trackIndex={activeTrack?.index}
+              capo={activeTrack?.capo ?? 0}
+              tick={state.currentTick}
+              onJump={actions.jumpToBar}
+              locked={practiceBusy}
+            />
           )}
-          <div className="score-wrap">
-            <div className="score" ref={scoreRef} />
-            <div className="fingers" ref={fingersRef} aria-hidden="true" />
-            <div className="marks" ref={marksRef} aria-hidden="true" />
-            <div className="edit-layer" ref={editLayerRef} aria-hidden="true" hidden />
-          </div>
-        </main>
+          <main className="viewport" ref={viewportRef}>
+            {!ready && (
+              <div className="empty">
+                <p>Opening…</p>
+              </div>
+            )}
+            <div className="score-wrap">
+              <div className="score" ref={scoreRef} />
+              <div className="fingers" ref={fingersRef} aria-hidden="true" />
+              <div className="marks" ref={marksRef} aria-hidden="true" />
+              <div className="edit-layer" ref={editLayerRef} aria-hidden="true" hidden />
+            </div>
+          </main>
+        </div>
         {ready && <ZoomControl zoom={state.zoom} disabled={!ready} onZoom={(zoom) => actions.setZoom(zoom)} />}
       </div>
 
@@ -1601,6 +1621,8 @@ export default function App() {
           onTogglePractice={togglePractice}
           fretboardOpen={fretboardOpen}
           onToggleFretboard={toggleFretboard}
+          chordsOpen={chordsOpen}
+          onToggleChords={toggleChords}
           fingeringOn={fingeringOn}
           onToggleFingering={toggleFingering}
           tunerOpen={tuner.state.open}

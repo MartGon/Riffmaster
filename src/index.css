@@ -323,6 +323,125 @@ button:disabled {
 }
 
 
+/* The tab, with the chords above it when they are shown. */
+.tab-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tab-column > .viewport {
+  min-height: 0;
+}
+
+.chord-strip {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.chord-source {
+  flex-shrink: 0;
+  max-width: 6.5rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.chord-row {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.chord-card {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.chord-card:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.chord-card:disabled {
+  cursor: default;
+}
+
+.chord-card[data-now] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.chord-card[data-next] {
+  border-color: var(--border);
+  border-style: dashed;
+}
+
+.chord-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.chord-diagram {
+  display: block;
+  overflow: visible;
+}
+
+.chord-line {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+
+.chord-nut,
+.chord-dot {
+  fill: var(--text);
+}
+
+.chord-card[data-now] .chord-dot {
+  fill: var(--accent);
+}
+
+.chord-ring {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.2;
+}
+
+.chord-open,
+.chord-first {
+  fill: var(--text-muted);
+  font-size: 9px;
+}
+
+.chord-empty {
+  margin: 4px 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+@media (max-width: 600px) {
+  .chord-source {
+    display: none;
+  }
+}
+
 /* During a practice take and between the rounds of the speed trainer a click
    on the tab would move the position or drop the selection being practised. */
 .body.locked .score {
@@ -2130,7 +2249,8 @@ input[type='range'] {
 
 /* All of them on one line. */
 .compact-all {
-  grid-template-columns: repeat(10, 1fr);
+  /* As wide as each name needs, and otherwise the same width. */
+  grid-template-columns: repeat(11, minmax(min-content, 1fr));
 }
 
 .compact-all .toggle {

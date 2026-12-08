@@ -52,6 +52,11 @@ offline once a song has been opened.
 - **Speed trainer:** repeats a selection, raising the tempo each time you pass it.
 - **Tuner** for the strings of the track on screen, including basses and alternate tunings.
 - **Fretboard view** that follows playback.
+- **Chord diagrams** above the tab (the Chords button): the chords of the shown track, the
+  one being played and the next one picked out. They come from the file when it names its
+  chords; otherwise they are worked out from the notes, from every beat that sounds two or
+  more strings together as a chord with a name. Chords played one string at a time are not
+  found. Clicking one goes to where it is played next.
 - **Suggested fingering** for the fretting hand, shown in the tab and on the fretboard.
 - **Tab editor:** edit tracks or write a new tab from scratch, with undo, and download the
   result as a `.gp` file.

@@ -1466,17 +1466,21 @@ export function usePlayer() {
           api.clearPlaybackRangeHighlight()
           setState((s) => ({ ...s, hasLoopRange: false }))
         }),
-      /** Moves the playback position to the start of a bar. */
-      jumpToBar: (bar: number) =>
+      /**
+       * Moves the playback position to the start of a bar, or to `at`, a tick
+       * within it. A count-in always counts in from the start of the bar.
+       */
+      jumpToBar: (bar: number, at?: number) =>
         withApi((api) => {
-          const tick = api.tickCache ? firstTickOfBar(api.tickCache, bar) : null
-          if (tick === null) return
+          const start = api.tickCache ? firstTickOfBar(api.tickCache, bar) : null
+          if (start === null) return
           // While counting in, or playing with a count-in, it counts in again from there.
           if (countingInNow.current || countsInOnMove(api)) {
-            recount(api, tick)
+            recount(api, start)
             setState((s) => ({ ...s, currentBar: bar }))
             return
           }
+          const tick = at ?? start
           api.tickPosition = tick
           // While playing, alphaTab follows the position itself.
           if (viewportRef.current && !stateRef.current.isPlaying) {

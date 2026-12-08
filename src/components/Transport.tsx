@@ -53,6 +53,8 @@ interface Props {
   onTogglePractice: () => void
   fretboardOpen: boolean
   onToggleFretboard: () => void
+  chordsOpen: boolean
+  onToggleChords: () => void
   fingeringOn: boolean
   onToggleFingering: () => void
   tunerOpen: boolean
@@ -81,6 +83,8 @@ export function Transport({
   onTogglePractice,
   fretboardOpen,
   onToggleFretboard,
+  chordsOpen,
+  onToggleChords,
   fingeringOn,
   onToggleFingering,
   tunerOpen,
@@ -155,6 +159,7 @@ export function Transport({
         onChange={actions.setShowNotation}
       />
       <Toggle icon="fretboard" label="Fretboard" pressed={fretboardOpen} disabled={!ready} onChange={onToggleFretboard} />
+      <Toggle icon="chords" label="Chords" pressed={chordsOpen} disabled={!ready} onChange={onToggleChords} />
       <Toggle icon="fingering" label="Fingering" pressed={fingeringOn} disabled={!ready} onChange={onToggleFingering} />
     </>
   )
@@ -267,7 +272,7 @@ export function Transport({
               {select}
               {metronome}
               {countIn}
-              <MoreMenu on={[notationOn, fretboardOpen, fingeringOn, tunerOpen, editorOpen].filter(Boolean).length} busy={state.isPlaying || practiceBusy}>
+              <MoreMenu on={[notationOn, fretboardOpen, chordsOpen, fingeringOn, tunerOpen, editorOpen].filter(Boolean).length} busy={state.isPlaying || practiceBusy}>
                 {view}
                 {tools}
               </MoreMenu>

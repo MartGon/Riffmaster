@@ -32,6 +32,8 @@ export interface Prefs {
   countIn: CountIn
   showNotation: boolean
   showFretboard: boolean
+  /** The chords of the track as diagrams above the tab. */
+  showChords: boolean
   /** Finger numbers beside the notes of the tab and on the fretboard. */
   showFingering: boolean
   /** Overall volume as a factor, 1 being full. */
@@ -59,6 +61,7 @@ const defaults: Prefs = {
   countIn: 'off',
   showNotation: false,
   showFretboard: false,
+  showChords: false,
   showFingering: false,
   masterVolume: 1,
   showSound: false,
@@ -100,6 +103,7 @@ export function loadPrefs(): Prefs {
       countIn: countInOf(stored),
       showNotation: stored.showNotation === true,
       showFretboard: stored.showFretboard === true,
+      showChords: stored.showChords === true,
       showFingering: stored.showFingering === true,
       masterVolume:
         typeof stored.masterVolume === 'number' && stored.masterVolume >= 0 && stored.masterVolume <= MAX_VOLUME

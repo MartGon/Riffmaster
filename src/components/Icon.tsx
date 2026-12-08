@@ -93,6 +93,14 @@ const paths = {
       <path d="M8 6v12M13.5 6v12M2.5 10h19M2.5 14h19" />
     </>
   ),
+  chords: (
+    <>
+      <rect x="6" y="3" width="12" height="18" rx="1" />
+      <path d="M9 3v18M12 3v18M15 3v18M6 8h12M6 13h12" />
+      <circle cx="10.5" cy="10.5" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="13.5" cy="15.5" r="1.5" fill="currentColor" stroke="none" />
+    </>
+  ),
   fingering: (
     <>
       <path d="M7.5 12V7M11 11V4M14.5 11V5M18 12V8" />

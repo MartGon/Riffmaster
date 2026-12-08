@@ -35,7 +35,7 @@ check('five controls are in the row', (await page.$$('.compact > *')).length ===
 check('the menu is closed', !(await isOpen(page)) && (await page.getAttribute(more, 'aria-expanded')) === 'false')
 await page.click(more)
 const names = await page.$$eval('.more-menu .toggle', (all) => all.map((e) => e.textContent.trim()))
-check('it has the rest, by name', names.join() === 'Notation,Fretboard,Fingering,Tuner,Foot pedal,Edit', names.join())
+check('it has the rest, by name', names.join() === 'Notation,Fretboard,Chords,Fingering,Tuner,Foot pedal,Edit', names.join())
 await page.screenshot({ path: `${out}more-menu.png` })
 await page.click('.more-menu button[title="Fretboard"]')
 check('choosing one does it and closes the menu', (await page.waitForSelector('.fretboard').then(() => true)) && !(await isOpen(page)))
@@ -68,8 +68,8 @@ check('Tab goes into the menu', await page.evaluate(() => document.activeElement
 await page.keyboard.press('Escape')
 check('Escape gives the keyboard back to More', await page.evaluate(() => document.activeElement?.title === 'More'))
 await page.keyboard.press('Enter')
-// Notation, Fretboard, Fingering, Tuner, Foot pedal.
-for (let i = 0; i < 5; i++) await page.keyboard.press('Tab')
+// Notation, Fretboard, Chords, Fingering, Tuner, Foot pedal.
+for (let i = 0; i < 6; i++) await page.keyboard.press('Tab')
 await page.keyboard.press('Enter')
 await page.waitForSelector('dialog[open]')
 await page.keyboard.press('Escape')
@@ -169,11 +169,11 @@ for (const [width, height] of [[700, 1000], [768, 1024], [820, 1180], [1024, 768
       }),
     }
   })
-  check(`at ${width}x${height} all the controls are on one line, with no menu`, !fit.menu && fit.count === 10 && fit.line && fit.whole, JSON.stringify(fit))
+  check(`at ${width}x${height} all the controls are on one line, with no menu`, !fit.menu && fit.count === 11 && fit.line && fit.whole, JSON.stringify(fit))
 }
 await page.setViewportSize({ width: 1280, height: 800 })
 await page.waitForTimeout(300)
-check('on a large screen everything is in the row', (await page.$('.more')) === null && (await page.$$('.toggles .toggle')).length === 10)
+check('on a large screen everything is in the row', (await page.$('.more')) === null && (await page.$$('.toggles .toggle')).length === 11)
 check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 await browser.close()
 const failed = results.filter((ok) => !ok).length
