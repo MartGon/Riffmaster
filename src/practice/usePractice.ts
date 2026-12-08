@@ -2,6 +2,7 @@ import * as alphaTab from '@coderline/alphatab'
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { TakeRecord, TakeRecording } from '../library/types'
 import { isDark, onThemeChange } from '../lib/theme'
+import { takeFileName } from '../lib/format'
 import type { PlayerState } from '../player/usePlayer'
 import { barStartAt, leadInStart, moveAndDraw, paused, playbackRange } from '../player/seek'
 import { defaultDetectorOptions, type DetectedNote, NoteDetector } from './detector'
@@ -368,6 +369,8 @@ export function usePractice(
   const micLostRef = useRef<(mic: MicInput) => void>(() => {})
   /** The last finished practice take, held until the next one starts. */
   const savedRef = useRef<Take | null>(null)
+  /** Title of the song that take was of, to name its file. */
+  const savedTitle = useRef('')
   const markedRef = useRef<Map<alphaTab.model.Note, Mark>>(new Map())
   const lastLevelAt = useRef(0)
   /** Counts microphone open and close requests, so a slow open can tell it was superseded. */
@@ -864,6 +867,7 @@ export function usePractice(
       return
     }
     savedRef.current = take.report && take.audioSamples > 0 ? take : null
+    savedTitle.current = playerRef.current.title
     // Colour the notes in the tab.
     const marks = new Map<alphaTab.model.Note, Mark>()
     for (const [tabNote, grade] of shown.grades) {
@@ -1551,10 +1555,10 @@ export function usePractice(
       saveTake: () => {
         const take = savedRef.current
         if (!take?.report) return
-        const report = { app: 'RiffMaster', savedAt: new Date().toISOString(), ...take.report() }
-        const stamp = report.savedAt.slice(0, 16).replace(/[T:]/g, '-')
+        const now = new Date()
+        const report = { app: 'RiffMaster', savedAt: now.toISOString(), ...take.report() }
         const sampleRate = micRef.current?.sampleRate ?? (report as { sampleRate?: number }).sampleRate ?? 48000
-        downloadFile(`riffmaster-take-${stamp}.wav`, encodeTake(take.audio, sampleRate, report), 'audio/wav')
+        downloadFile(takeFileName(savedTitle.current, now), encodeTake(take.audio, sampleRate, report), 'audio/wav')
       },
       /** What the last take expected and heard, note by note; null when no take is held. */
       takeDetails: (): TakeDetails | null => {

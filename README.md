@@ -12,7 +12,10 @@ offline once a song has been opened.
 - **Playback:** tab and standard notation, tempo control, looping a selection of bars,
   a metronome, and a count-in of clicks or, for selected bars, of the bar before them
   (a click on another bar while playing starts again from there, counted in again),
-  section markers, a mixer with master and per-track volume, and muting tracks. The panel
+  section markers, a mixer with master and per-track volume, and muting tracks. The tab can
+  be drawn bigger or smaller from its corner, with Ctrl and the scroll wheel, or with a pinch.
+  Pressing the tempo offers **Faster on each loop**: with Loop on, plain Play speeds up a
+  little each time round, up to a chosen tempo. The panel
   beside the tab (sound, sections, tracks) folds part by part, and ☰ puts it away to give
   the tab the whole width.
 - **Play along with the recording:** add an audio file of the song (MP3, M4A, WAV…) in
@@ -33,6 +36,9 @@ offline once a song has been opened.
   marks for on time, early, late and missed. A chord counts when each of its notes is
   heard at an octave the tab writes it in, so a different chord is caught. Takes are kept as a history per song, with the
   bars that go wrong most.
+- **Keyboard shortcuts:** Space plays, Home goes back to the start, the arrows move by bar
+  (with Shift, by section), − and + change the tempo, L, M and C switch Loop, the metronome
+  and the count-in; `?` lists them all.
 - **One Play button:** with Practice on, Play (and Space, and a foot pedal) starts and stops what
   is chosen above it: playing along, the speed trainer or wait mode. The settings are behind a
   button.

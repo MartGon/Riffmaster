@@ -81,6 +81,7 @@ async function run(label, viewport, colorScheme) {
   })
   const half = await rate()
   await page.click('.tempo-readout')
+  await page.click('.tempo-menu button:has-text("Written tempo")')
   const full = await rate()
   check(`${label}: half speed plays at half the rate`, half > 0 && Math.abs(full / half - 2) < 0.35, `ticks per 2s: 50% -> ${half}, 100% -> ${full}, ratio ${(full / half).toFixed(2)}`)
 
@@ -167,7 +168,7 @@ async function run(label, viewport, colorScheme) {
     }))
     const clear = await page.$('button[title="Clear selection"]')
     check(`${label}: dragging selects a loop range`, sel.length > 0, `cursor bar x=${Math.round(cb.x)} w=${Math.round(cb.w)}; selection ${JSON.stringify(sel)}; clear button ${clear ? 'shown' : 'missing'}`)
-    await page.click('button[title="Loop"]')
+    await page.click('button[title="Loop (L)"]')
     await page.screenshot({ path: `${out}${label}-4-loop.png` })
     // play the loop and make sure the position stays inside it
     await page.click('.play')
@@ -191,11 +192,11 @@ async function run(label, viewport, colorScheme) {
   }
 
   // Metronome + count-in toggles
-  await page.click('button[title="Metronome"]')
+  await page.click('button[title="Metronome (M)"]')
   await page.click('button[title^="Count-in"]')
   await page.click('.count-in-menu [role=radio]:has-text("Clicks")')
   const on = await page.$$eval('.transport .toggle[aria-pressed=true], .transport .toggle.on', (els) => els.map((e) => e.title))
-  check(`${label}: metronome and count-in toggle`, on.includes('Metronome') && on.includes('Count-in: clicks'), on.join(', '))
+  check(`${label}: metronome and count-in toggle`, on.includes('Metronome (M)') && on.includes('Count-in: clicks (C)'), on.join(', '))
 
   // Bad file
   await page.setInputFiles('input[type=file]', { name: 'broken.gp5', mimeType: 'application/octet-stream', buffer: Buffer.from('not a tab') })

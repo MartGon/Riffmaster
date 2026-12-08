@@ -56,7 +56,8 @@ check('Play then goes on', (await label()) === 'Pause' && (await contextState())
 await page.click('.play')
 
 // 4. A long, slow count-in is not taken for a stall.
-await page.click('button[title="Count-in"]')
+await page.click('button[title^="Count-in"]')
+await page.click('.count-in-menu [role=radio]:has-text("Clicks")')
 for (let i = 0; i < 10; i++) await page.click('button[aria-label="Slower"]')
 await page.click('.play')
 await page.waitForTimeout(6500)

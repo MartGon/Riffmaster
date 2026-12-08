@@ -178,6 +178,7 @@ const rate = await page.$eval('audio.song-recording', (e) => e.playbackRate)
 found = spread(await offsets())
 check('at half speed it runs at half speed, still in step', Math.abs(rate - 0.515) < 0.05 && found.finite === 8 && found.median < 110, `rate ${rate.toFixed(3)}; ${found.text}`)
 await page.click('.tempo-readout')
+await page.click('.tempo-menu button:has-text("Written tempo")')
 
 await page.evaluate(() => {
   window.__riffmaster.api().tickPosition = 70 * 3840

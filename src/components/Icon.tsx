@@ -201,6 +201,12 @@ const paths = {
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
   next: <path d="M9.5 5.5L16 12l-6.5 6.5" />,
+  keyboard: (
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <path d="M7 10h.01M11 10h.01M15 10h.01M17 10h.01M7 14h.01M17 14h.01M10 14h4" strokeWidth="2.2" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof paths

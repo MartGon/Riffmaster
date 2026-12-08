@@ -49,7 +49,8 @@ export function CountInMenu({ mode, disabled, busy, onChange }: Props) {
         ref={button}
         type="button"
         className={mode === 'off' ? 'toggle' : 'toggle on'}
-        title={`Count-in: ${chosen.name.toLowerCase()}`}
+        title={`Count-in: ${chosen.name.toLowerCase()} (C)`}
+        aria-keyshortcuts="C"
         aria-expanded={open}
         aria-controls={`${id}-menu`}
         disabled={disabled}

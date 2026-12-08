@@ -1,9 +1,10 @@
-import { effectiveTempo, MAX_SPEED, MIN_SPEED, SPEED_STEP } from '../lib/format'
+import { MAX_SPEED, MIN_SPEED, SPEED_STEP } from '../lib/format'
 import type { PlayerActions, PlayerState } from '../player/usePlayer'
 import { CountInMenu } from './CountInMenu'
 import { Icon, type IconName } from './Icon'
 import { MoreMenu } from './MoreMenu'
 import { Seek } from './Seek'
+import { TempoMenu } from './TempoMenu'
 
 function Toggle(props: {
   icon: IconName
@@ -12,6 +13,8 @@ function Toggle(props: {
   disabled?: boolean
   /** The main action of the row, drawn to stand out. */
   main?: boolean
+  /** Its key on the keyboard. */
+  shortcut?: string
   onChange: (pressed: boolean) => void
 }) {
   return (
@@ -20,7 +23,8 @@ function Toggle(props: {
       className={props.main ? 'toggle toggle-main' : 'toggle'}
       aria-pressed={props.pressed}
       disabled={props.disabled}
-      title={props.label}
+      title={props.shortcut ? `${props.label} (${props.shortcut})` : props.label}
+      aria-keyshortcuts={props.shortcut}
       onClick={() => props.onChange(!props.pressed)}
     >
       <Icon name={props.icon} />
@@ -94,10 +98,9 @@ export function Transport({
   const active = state.tracks.find((track) => track.index === state.activeTrack)
   const notationOnly = active !== undefined && (active.percussion || active.tuning.length === 0)
   const playable = ready && state.canPlay && !practiceBusy
-  const percent = Math.round(state.speed * 100)
 
   const loop = (
-    <Toggle icon="loop" label="Loop" pressed={state.isLooping} disabled={!ready || practiceBusy} onChange={actions.setLooping} />
+    <Toggle icon="loop" label="Loop" shortcut="L" pressed={state.isLooping} disabled={!ready || practiceBusy} onChange={actions.setLooping} />
   )
   // One place for choosing bars and clearing them, so the row stays short on a phone.
   const select = picking ? (
@@ -139,7 +142,7 @@ export function Transport({
     </button>
   )
   const metronome = (
-    <Toggle icon="metronome" label="Metronome" pressed={state.metronome} disabled={!ready} onChange={actions.setMetronome} />
+    <Toggle icon="metronome" label="Metronome" shortcut="M" pressed={state.metronome} disabled={!ready} onChange={actions.setMetronome} />
   )
   const countIn = <CountInMenu mode={state.countIn} disabled={!ready} busy={state.isPlaying || practiceBusy} onChange={actions.setCountIn} />
   const view = (
@@ -191,7 +194,8 @@ export function Transport({
             className="icon-button"
             disabled={!playable}
             aria-label="Back to the start"
-            title={state.hasLoopRange ? 'Back to the start of the selected bars' : 'Back to the start'}
+            aria-keyshortcuts="Home R"
+            title={state.hasLoopRange ? 'Back to the start of the selected bars (Home)' : 'Back to the start (Home)'}
             onClick={actions.restart}
           >
             <Icon name="toStart" />
@@ -215,7 +219,8 @@ export function Transport({
             className="icon-button"
             disabled={!ready || state.speed <= MIN_SPEED}
             aria-label="Slower"
-            title="Slower"
+            aria-keyshortcuts="-"
+            title="Slower (−)"
             onClick={() => actions.setSpeed(state.speed - SPEED_STEP)}
           >
             <Icon name="minus" />
@@ -235,23 +240,22 @@ export function Transport({
             className="icon-button"
             disabled={!ready || state.speed >= MAX_SPEED}
             aria-label="Faster"
-            title="Faster"
+            aria-keyshortcuts="+"
+            title="Faster (+)"
             onClick={() => actions.setSpeed(state.speed + SPEED_STEP)}
           >
             <Icon name="plus" />
           </button>
-          <button
-            type="button"
-            className="tempo-readout"
-            disabled={!ready || state.speed === 1}
-            title="Reset to the written tempo"
-            onClick={() => actions.setSpeed(1)}
-          >
-            <span>
-              <strong>{ready ? effectiveTempo(state.baseTempo, state.speed) : '–'}</strong> bpm
-            </span>
-            <span className="tempo-percent">{percent}%</span>
-          </button>
+          <TempoMenu
+            speed={state.speed}
+            baseTempo={state.baseTempo}
+            ready={ready}
+            isLooping={state.isLooping}
+            ramp={state.ramp}
+            busy={practiceBusy}
+            onSpeed={actions.setSpeed}
+            onRamp={actions.setRamp}
+          />
         </div>
       </div>
 

@@ -18,6 +18,8 @@ import { Icon } from './components/Icon'
 import { type LibraryKind, LibraryView } from './components/LibraryView'
 import { NewTabDialog } from './components/NewTabDialog'
 import { PedalDialog } from './components/PedalDialog'
+import { ShortcutsDialog } from './components/ShortcutsDialog'
+import { ZoomControl } from './components/ZoomControl'
 import { BackupDialog } from './components/BackupDialog'
 import { RecordingControls } from './components/RecordingControls'
 import { RecordingDialog } from './components/RecordingDialog'
@@ -34,9 +36,10 @@ import { TunerPanel } from './components/TunerPanel'
 import { TuningPicker } from './components/TuningPicker'
 import { isAppleTouch, preferPlayback } from './lib/audioSession'
 import { onFilesOpened, receiveShared, takeSharedBatch } from './lib/incoming'
-import { clampSpeed } from './lib/format'
-import { isControlKey, loadPedalKeys, nextSection, pedalKeyAction, type PedalKeys, savePedalKeys } from './lib/pedal'
-import { loadPrefs, MAX_VOLUME, savePrefs } from './lib/prefs'
+import { clampSpeed, SPEED_STEP } from './lib/format'
+import { isControlKey, loadPedalKeys, nextSection, pedalKeyAction, type PedalKeys, previousSection, savePedalKeys } from './lib/pedal'
+import { type Shortcut, shortcutFor, TAKE_OWNS } from './lib/shortcuts'
+import { type CountIn, loadPrefs, MAX_VOLUME, savePrefs } from './lib/prefs'
 import { sectionAtBar } from './lib/sections'
 import { useWakeLock } from './lib/wakeLock'
 import { useEditor } from './editor/useEditor'
@@ -67,6 +70,7 @@ import { routinePlanSteps } from './routines/routine'
 import { useChosenRoutine } from './routines/useChosenRoutine'
 import { SIDEWAYS, usePlayer } from './player/usePlayer'
 import { notedBarCounts } from './player/songSize'
+import { usePinchZoom } from './player/usePinchZoom'
 import { type NewRecording, type NewTake, usePractice } from './practice/usePractice'
 import { startSync } from './sync/sync'
 import { useTuner } from './tuner/useTuner'
@@ -254,6 +258,7 @@ export default function App() {
   /** While lists are being saved, their buttons wait, as they work from the library as it was. */
   const [listSaving, setListSaving] = useState(false)
   const [pedalOpen, setPedalOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [lineUpOpen, setLineUpOpen] = useState(false)
   /** The backup dialog, with a backup file to restore if one was dropped on the app; false when closed. */
   const [backup, setBackup] = useState<{ file: File | null } | false>(false)
@@ -314,6 +319,7 @@ export default function App() {
   // The screen stays on while a song is open.
   useWakeLock(inPlayer)
   const ready = inPlayer && state.status === 'ready' && !state.loadFailed
+  usePinchZoom(api, viewportRef, scoreRef, state.zoom, actions.setZoom, ready)
   if (planKeeps && ready) {
     const stepTrack = planKeeps.stepTrack ?? state.activeTrack
     const holdSpeed = planKeeps.holdSpeed && state.speed === planKeeps.stepSpeed
@@ -836,6 +842,84 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [pedalKeys, pedalsOn])
 
+  // Keys for the rest of the player; a pedal's keys and Space are handled above.
+  const shortcut = useRef<(which: Shortcut) => void>(() => {})
+  useEffect(() => {
+    shortcut.current = (which) => {
+      if (which === 'help') {
+        setShortcutsOpen(true)
+        return
+      }
+      // A take or wait mode owns the position and the tempo until it ends.
+      if (practiceBusy && TAKE_OWNS.has(which)) return
+      const selected = actions.selection()
+      switch (which) {
+        case 'restart':
+          actions.restart()
+          return
+        case 'previousBar':
+        case 'nextBar': {
+          const bars = api?.score?.masterBars.length ?? 0
+          const first = selected?.first ?? 0
+          const last = selected?.last ?? bars - 1
+          const bar = Math.min(last, Math.max(first, state.currentBar + (which === 'nextBar' ? 1 : -1)))
+          if (bars > 0 && bar !== state.currentBar) actions.jumpToBar(bar)
+          return
+        }
+        case 'previousSection':
+        case 'nextSection': {
+          const section =
+            which === 'nextSection'
+              ? nextSection(state.sections, selected?.last ?? state.currentBar)
+              : previousSection(state.sections, selected?.first ?? state.currentBar)
+          if (!section) return
+          if (state.hasLoopRange) actions.selectBars(section.startBar, section.endBar, false)
+          else actions.jumpToBar(section.startBar)
+          return
+        }
+        // From the player's own values: a key held down comes faster than the page is drawn.
+        case 'slower':
+          actions.setSpeed((api?.playbackSpeed ?? state.speed) - SPEED_STEP)
+          return
+        case 'faster':
+          actions.setSpeed((api?.playbackSpeed ?? state.speed) + SPEED_STEP)
+          return
+        case 'writtenTempo':
+          actions.setSpeed(1)
+          return
+        case 'loop':
+          actions.setLooping(!(api?.isLooping ?? state.isLooping))
+          return
+        case 'metronome':
+          actions.setMetronome(api ? api.metronomeVolume === 0 : !state.metronome)
+          return
+        case 'countIn': {
+          const order: CountIn[] = ['off', 'clicks', 'bar']
+          actions.setCountIn(order[(order.indexOf(state.countIn) + 1) % order.length])
+          return
+        }
+      }
+    }
+  })
+  useEffect(() => {
+    if (!pedalsOn) return
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target
+      if (event.defaultPrevented || isTyping(target) || document.querySelector('dialog[open]')) return
+      if (target instanceof HTMLSelectElement) return
+      if (target instanceof HTMLElement && target.matches('input[type="range"]') && isControlKey(event.code)) return
+      if (pedalKeyAction(event, pedalKeys)) return
+      const which = shortcutFor(event)
+      if (!which) return
+      event.preventDefault()
+      // Held, the arrows and the tempo keys go on; the switches do not flicker.
+      if (event.repeat && !['previousBar', 'nextBar', 'slower', 'faster'].includes(which)) return
+      shortcut.current(which)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [pedalKeys, pedalsOn])
+
   // On an iPhone the song would follow the silent switch unless the page
   // asks to be treated as media playback, which needs a tap or key press.
   useEffect(() => {
@@ -1137,6 +1221,16 @@ export default function App() {
             </button>
           </nav>
         )}
+        <button
+          type="button"
+          className="icon-button shortcuts-button"
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+          aria-keyshortcuts="?"
+          onClick={() => setShortcutsOpen(true)}
+        >
+          <Icon name="keyboard" />
+        </button>
         <SyncButton />
         <ThemeToggle />
         <input
@@ -1332,6 +1426,7 @@ export default function App() {
             <div className="edit-layer" ref={editLayerRef} aria-hidden="true" hidden />
           </div>
         </main>
+        {ready && <ZoomControl zoom={state.zoom} disabled={!ready} onZoom={(zoom) => actions.setZoom(zoom)} />}
       </div>
 
       {!inPlayer && (
@@ -1613,6 +1708,8 @@ export default function App() {
           onClose={() => setBackup(false)}
         />
       )}
+
+      {shortcutsOpen && <ShortcutsDialog pedalKeys={pedalKeys} onClose={() => setShortcutsOpen(false)} />}
 
       {pedalOpen && (
         <PedalDialog

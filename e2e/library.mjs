@@ -37,7 +37,7 @@ await page.click('button[aria-label="Slower"]')
 await page.click('button[aria-label="Slower"]')
 await page.click('button[aria-label="Slower"]')
 await page.click('.track:nth-child(1) .chip >> nth=0')
-await page.click('button[title="Metronome"]')
+await page.click('button[title="Metronome (M)"]')
 const before = {
   track: await page.$eval('.track.active .track-title', (e) => e.textContent),
   bpm: await page.$eval('.tempo-readout', (e) => e.textContent),
@@ -69,7 +69,7 @@ const after = {
   bpm: await page.$eval('.tempo-readout', (e) => e.textContent),
 }
 const muted = await page.$eval('.track:nth-child(1) .chip', (e) => e.getAttribute('aria-pressed'))
-const metro = await page.$eval('button[title="Metronome"]', (e) => e.getAttribute('aria-pressed'))
+const metro = await page.$eval('button[title="Metronome (M)"]', (e) => e.getAttribute('aria-pressed'))
 check('track and tempo are remembered', after.track === before.track && after.bpm === before.bpm, `${after.track} / ${after.bpm}`)
 check('mute and metronome are remembered', muted === 'true' && metro === 'true')
 await page.waitForFunction(() => !document.querySelector('.play')?.disabled, null, { timeout: 60000 })

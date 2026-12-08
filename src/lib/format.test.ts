@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampSpeed, effectiveTempo, formatTime } from './format'
+import { clampSpeed, effectiveTempo, formatTime, takeFileName } from './format'
 
 describe('formatTime', () => {
   it('formats minutes and zero-padded seconds', () => {
@@ -37,5 +37,22 @@ describe('effectiveTempo', () => {
     expect(effectiveTempo(96, 1)).toBe(96)
     expect(effectiveTempo(96, 0.5)).toBe(48)
     expect(effectiveTempo(97, 0.75)).toBe(73)
+  })
+})
+
+describe('takeFileName', () => {
+  const at = new Date(2026, 11, 7, 9, 5)
+
+  it('is the song title and the local date and time', () => {
+    expect(takeFileName('Californication', at)).toBe('Californication 2026-12-07 09-05.wav')
+  })
+
+  it('replaces characters file systems refuse', () => {
+    expect(takeFileName('AC/DC: "Back in Black"?', at)).toBe('AC-DC- -Back in Black-- 2026-12-07 09-05.wav')
+  })
+
+  it('names a song without a title "Take"', () => {
+    expect(takeFileName('  ', at)).toBe('Take 2026-12-07 09-05.wav')
+    expect(takeFileName('...', at)).toBe('Take 2026-12-07 09-05.wav')
   })
 })

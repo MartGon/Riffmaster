@@ -89,7 +89,7 @@ async function run(label, { trackRow, trackIndex, speedClicks = 0, mistakes = {}
     if (viewport.width <= 800) await page.click('.tracks-toggle')
     await page.click(`.section:nth-child(${section.row}) .chip`)
     await page.waitForTimeout(500)
-    await page.click('button[title="Loop"]')
+    await page.click('button[title="Loop (L)"]')
     if (viewport.width <= 800) await page.click('.tracks-toggle').catch(() => {})
   }
 

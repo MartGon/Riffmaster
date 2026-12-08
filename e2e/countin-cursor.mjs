@@ -45,7 +45,7 @@ check('cursor moves once the song starts', after > before + 50, `${before} -> ${
 await page.click('.play')
 await page.waitForFunction(() => window.__riffmaster.api().playerState !== 1, null, { timeout: 5000 })
 await page.click('button[title="Practice"]')
-if ((await page.getAttribute('button[title^="Count-in"]', 'title')) !== 'Count-in: clicks') {
+if ((await page.getAttribute('button[title^="Count-in"]', 'title')) !== 'Count-in: clicks (C)') {
   await page.click('button[title^="Count-in"]')
   await page.click('.count-in-menu [role=radio]:has-text("Clicks")')
 }

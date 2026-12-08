@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { assignPedalKey, canAssign, DEFAULT_PEDAL_KEYS, isControlKey, keyLabel, loadPedalKeys, nextSection, pedalKeyAction, savePedalKeys } from './pedal'
+import { assignPedalKey, canAssign, DEFAULT_PEDAL_KEYS, isControlKey, keyLabel, loadPedalKeys, nextSection, pedalKeyAction, previousSection, savePedalKeys } from './pedal'
 
 const press = (code: string, change: Partial<KeyboardEvent> = {}) => ({
   code,
@@ -76,5 +76,13 @@ describe('pedal keys', () => {
     expect(nextSection(sections, 8)?.startBar).toBe(16)
     expect(nextSection(sections, 20)?.startBar).toBe(0)
     expect(nextSection([], 3)).toBeNull()
+  })
+
+  it('goes back to the start of the section, or from its first bar to the one before', () => {
+    const sections = [{ startBar: 0 }, { startBar: 8 }, { startBar: 16 }]
+    expect(previousSection(sections, 10)?.startBar).toBe(8)
+    expect(previousSection(sections, 8)?.startBar).toBe(0)
+    expect(previousSection(sections, 0)).toBeNull()
+    expect(previousSection([], 3)).toBeNull()
   })
 })

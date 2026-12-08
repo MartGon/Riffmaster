@@ -37,3 +37,22 @@ export function takeTime(timestamp: number): string {
     minute: '2-digit',
   })
 }
+
+/**
+ * Name for a downloaded take: the song's title, then the local date and time
+ * it is saved, as in "Californication 2026-12-07 14-30.wav". Characters that
+ * file systems refuse are replaced.
+ */
+export function takeFileName(title: string, at: Date): string {
+  const clean = title
+    // oxlint-disable-next-line no-control-regex -- control characters are among those replaced
+    .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\.+/, '')
+    .slice(0, 100)
+    .trim()
+  const two = (n: number) => String(n).padStart(2, '0')
+  const stamp = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}-${two(at.getMinutes())}`
+  return `${clean || 'Take'} ${stamp}.wav`
+}

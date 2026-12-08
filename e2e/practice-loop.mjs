@@ -111,7 +111,7 @@ async function loop() {
   await page.waitForTimeout(500)
   const rows = await page.$$eval('.history table tbody tr', (els) => els.length).catch(() => 0)
   check('loop: each pass is a take in the history', rows >= 2, `${rows} rows`)
-  const looping = await page.$eval('button[title="Loop"]', (e) => e.getAttribute('aria-pressed'))
+  const looping = await page.$eval('button[title="Loop (L)"]', (e) => e.getAttribute('aria-pressed'))
   const range = await page.evaluate(() => window.__riffmaster.range())
   check('loop: the selection and Loop are kept afterwards', looping === 'true' && range?.endTick === toTick, `${looping} ${JSON.stringify(range)}`)
   check('loop: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '))
@@ -162,7 +162,7 @@ async function edge() {
   const wav = `${out}take-edge.wav`
   writeWav(wav, audio)
   const { browser, page, errors } = await open(wav, { trackRow: 1, leeway: 'loose' })
-  await page.click('button[title="Loop"]')
+  await page.click('button[title="Loop (L)"]')
   await page.evaluate(({ fromTick, toTick }) => {
     window.__riffmaster.api().playbackRange = { startTick: fromTick, endTick: toTick }
   }, { fromTick, toTick })

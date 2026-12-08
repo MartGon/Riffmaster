@@ -71,7 +71,7 @@ async function ui(label, viewport) {
   await page.click('.section:nth-child(7) .chip') // Chorus 1, bars 37-40
   await page.waitForTimeout(800)
   const range = await page.evaluate(() => window.__riffmaster.range())
-  const looping = await page.$eval('button[title="Loop"]', (e) => e.getAttribute('aria-pressed'))
+  const looping = await page.$eval('button[title="Loop (L)"]', (e) => e.getAttribute('aria-pressed'))
   check(`${label}: looping a section selects its bars`, range && range.startTick === 36 * 3840 && range.endTick > 39.9 * 3840 && range.endTick <= 40 * 3840 && looping === 'true', JSON.stringify(range) + ` loop ${looping}`)
   check(`${label}: the selection can be cleared`, (await page.$('button[title="Clear selection"]')) !== null)
 

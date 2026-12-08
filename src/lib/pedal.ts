@@ -83,3 +83,11 @@ export function keyLabel(code: string | null): string {
 export function nextSection<Section extends { startBar: number }>(sections: Section[], currentBar: number): Section | null {
   return sections.find((section) => section.startBar > currentBar) ?? sections[0] ?? null
 }
+
+/**
+ * The section to go back to: the start of the one the bar is in, or from its
+ * first bar the one before.
+ */
+export function previousSection<Section extends { startBar: number }>(sections: Section[], currentBar: number): Section | null {
+  return sections.findLast((section) => section.startBar < currentBar) ?? null
+}

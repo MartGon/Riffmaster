@@ -250,7 +250,9 @@ async function practice() {
       page.waitForEvent('download', { timeout: 10000 }).catch(() => null),
       page.click('.practice-more summary').then(() => page.click('.practice-results button:has-text("Save take")')).catch(() => null),
     ])
-    check('save: the take downloads as a WAV file', /^riffmaster-take-[\d-]+\.wav$/.test(download?.suggestedFilename() ?? ''), download?.suggestedFilename())
+    const title = (await page.textContent('.song-title'))?.trim() ?? ''
+    const named = download?.suggestedFilename() ?? ''
+    check('save: the take downloads as a WAV file named after the song and the date', named.startsWith(title.slice(0, 20)) && / \d{4}-\d\d-\d\d \d\d-\d\d\.wav$/.test(named), `${named}; song "${title}"`)
     if (download) {
       const file = `${out}take-saved.wav`
       await download.saveAs(file)

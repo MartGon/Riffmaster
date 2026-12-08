@@ -1,7 +1,7 @@
 import * as alphaTab from '@coderline/alphatab'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clampSpeed } from '../lib/format'
-import { type CountIn, loadPrefs, MAX_VOLUME, savePrefs } from '../lib/prefs'
+import { type CountIn, DEFAULT_RAMP, loadPrefs, MAX_VOLUME, type Ramp, savePrefs } from '../lib/prefs'
 import { startOfflineStore } from '../lib/offline'
 import type { SongSettings } from '../library/types'
 import { snapSelectionToBars } from '../lib/loopRange'
@@ -10,6 +10,8 @@ import { barAtPoint } from './barAtPoint'
 import { tracksByInterest } from './defaultTrack'
 import { type AppliedSetup, applySetup, cleanSetup, type GuitarSetup, type GuitarSetups, undoSetup, writtenOf } from './guitarSetup'
 import { barStartAt, leadInStart, moveAndDraw, playbackRange } from './seek'
+import { clampZoom } from './zoom'
+import { anchorAt, scrollToAnchor, type ZoomAnchor } from './zoomAnchor'
 import { splitTrackName } from '../lib/trackName'
 import { isDark, onThemeChange } from '../lib/theme'
 import { StaffCursorHandler, systemStaffBand, trimSelection } from './staffBand'
@@ -81,6 +83,10 @@ export interface PlayerState {
   sections: SongSection[]
   /** Bar the playback position is in, counted from 0. */
   currentBar: number
+  /** How big the tab is drawn, 1 being its usual size on this screen. */
+  zoom: number
+  /** Speeding up on each pass of a loop, in plain Play. */
+  ramp: Ramp
 }
 
 const initialState: PlayerState = {
@@ -110,6 +116,8 @@ const initialState: PlayerState = {
   setups: {},
   sections: [],
   currentBar: 0,
+  zoom: 1,
+  ramp: DEFAULT_RAMP,
 }
 
 /** What a setup changed in each track of a score, so it can be undone. */
@@ -201,6 +209,13 @@ function countInStart(api: alphaTab.AlphaTabApi): number | null {
   // The player reports a position a tick or so past the one it was sent to.
   return tick - start > 4 ? start : null
 }
+
+/** A scroll handler that does not scroll, for while the tab is drawn at another size. */
+const STAY_PUT = {
+  [Symbol.dispose]() {},
+  forceScrollTo() {},
+  onBeatCursorUpdating() {},
+} as unknown as NonNullable<alphaTab.AlphaTabApi['customScrollHandler']>
 
 /**
  * Start of the bar of a clicked beat, kept inside the playback range (the
@@ -295,11 +310,11 @@ const SOUND_BANK = process.env.NEXT_PUBLIC_SOUND_BANK ?? SMALL_SOUND_BANK
  * long line that scrolls across, at a larger size, since the height is
  * what is short; otherwise lines run down the page.
  */
-function layoutFor() {
+function layoutFor(zoom: number) {
   if (window.matchMedia(SIDEWAYS).matches) {
-    return { layoutMode: alphaTab.LayoutMode.Horizontal, scale: 1.4 }
+    return { layoutMode: alphaTab.LayoutMode.Horizontal, scale: 1.4 * zoom }
   }
-  return { layoutMode: alphaTab.LayoutMode.Page, scale: window.innerWidth < 600 ? 0.8 : 1 }
+  return { layoutMode: alphaTab.LayoutMode.Page, scale: (window.innerWidth < 600 ? 0.8 : 1) * zoom }
 }
 
 /**
@@ -413,6 +428,8 @@ export function usePlayer() {
   const countAnyway = useRef(false)
   /** A take, listening back or the editor owns the player; a click on the tab only moves it. */
   const othersPlaying = useRef(false)
+  /** Passes of the loop since Play, or since the ramp last sped up. */
+  const rampPasses = useRef(0)
   /** The selection, while playback is widened to run up to it from the bar before. */
   const leadIn = useRef<{ startTick: number; endTick: number } | null>(null)
   /** The count-in's volume while a run-up starts without its clicks; put back once it plays. */
@@ -478,6 +495,7 @@ export function usePlayer() {
     selectBars: (first: number, last: number, loop: boolean) => void
     playPause: () => void
     countInFrom: (tick: number) => void
+    setSpeed: (speed: number) => void
   } | null>(null)
   useEffect(() => {
     pickingRef.current = picking
@@ -553,7 +571,7 @@ export function usePlayer() {
       // Note positions are needed to draw practice marks next to the notes.
       core: { fontDirectory: `${base}font/`, includeNoteBounds: true },
       display: {
-        ...layoutFor(),
+        ...layoutFor(prefs.zoom),
         staveProfile: prefs.showNotation
           ? alphaTab.StaveProfile.ScoreTab
           : alphaTab.StaveProfile.Tab,
@@ -940,6 +958,7 @@ export function usePlayer() {
     api.playerStateChanged.on((args) => {
       const playing = args.state === alphaTab.synth.PlayerState.Playing
       if (playing) {
+        if (!stateRef.current.isPlaying) rampPasses.current = 0
         countingIn = api.countInVolume > 0
         countingInNow.current = countingIn
         // A run-up started without clicks; the next Play without one counts in again.
@@ -990,6 +1009,15 @@ export function usePlayer() {
         endTick: args.endTick,
         currentBar: bar ?? s.currentBar,
       }))
+    })
+    // Speeding up on each pass of a loop, as asked for; a take or the speed trainer sets its own speed.
+    api.playerFinished.on(() => {
+      const { ramp, speed } = stateRef.current
+      if (!ramp.on || !api.isLooping || othersPlaying.current || speed >= ramp.upTo - 0.001) return
+      rampPasses.current++
+      if (rampPasses.current < ramp.every) return
+      rampPasses.current = 0
+      actionsRef.current?.setSpeed(Math.min(ramp.upTo, speed + ramp.step))
     })
     api.playbackRangeChanged.on((args) => {
       if (args.playbackRange === null) {
@@ -1059,7 +1087,7 @@ export function usePlayer() {
       scrollToPosition(api, viewport, true)
     }
     const onTurn = () => {
-      const layout = layoutFor()
+      const layout = layoutFor(stateRef.current.zoom)
       api.settings.display.layoutMode = layout.layoutMode
       api.settings.display.scale = layout.scale
       api.updateSettings()
@@ -1171,6 +1199,10 @@ export function usePlayer() {
       })
       return true
     }
+
+    /** Whether moving the position while playing should count in again, as a click on a bar does. */
+    const countsInOnMove = (api: alphaTab.AlphaTabApi) =>
+      api.playerState === alphaTab.synth.PlayerState.Playing && stateRef.current.countIn !== 'off' && !othersPlaying.current
 
     /**
      * Moves the position during a count-in: stopped, moved, and started
@@ -1439,7 +1471,8 @@ export function usePlayer() {
         withApi((api) => {
           const tick = api.tickCache ? firstTickOfBar(api.tickCache, bar) : null
           if (tick === null) return
-          if (countingInNow.current) {
+          // While counting in, or playing with a count-in, it counts in again from there.
+          if (countingInNow.current || countsInOnMove(api)) {
             recount(api, tick)
             setState((s) => ({ ...s, currentBar: bar }))
             return
@@ -1490,6 +1523,54 @@ export function usePlayer() {
       /** Starts choosing bars by tapping the first and then the last one. */
       startPicking: () => setPicking({ first: null }),
       cancelPicking: () => setPicking(null),
+      /**
+       * Draws the tab at another size. What was at `at` (by default the top
+       * of the view) stays where it was.
+       */
+      setZoom: (wanted: number, at?: ZoomAnchor | null) =>
+        withApi((api) => {
+          const zoom = clampZoom(wanted)
+          const viewport = viewportRef.current
+          const element = scoreRef.current
+          const wrap = element?.parentElement
+          // A pinch shows the new size by stretching the old drawing until the new one is ready.
+          const unstretch = () => {
+            if (wrap) wrap.style.transform = ''
+          }
+          if (zoom === stateRef.current.zoom) {
+            unstretch()
+            return
+          }
+          savePrefs({ zoom })
+          setState((s) => ({ ...s, zoom }))
+          const anchor = at ?? (viewport && element ? anchorAt(api, viewport, element, viewport.clientWidth / 2, 0) : null)
+          api.settings.display.scale = layoutFor(zoom).scale
+          api.updateSettings()
+          if (!api.score) {
+            unstretch()
+            return
+          }
+          // Drawn again, alphaTab would scroll to the cursor; stopped, the place looked at is kept instead.
+          const keepPlace = anchor && viewport && element && api.playerState !== alphaTab.synth.PlayerState.Playing
+          if (keepPlace) api.customScrollHandler = STAY_PUT
+          const drawn = () => {
+            api.postRenderFinished.off(drawn)
+            unstretch()
+            if (anchor && viewport && element) scrollToAnchor(api, viewport, element, anchor)
+            // Handed back once alphaTab has placed the cursor on the new drawing.
+            if (keepPlace)
+              window.setTimeout(() => {
+                if (api.customScrollHandler === STAY_PUT) api.customScrollHandler = undefined
+              }, 500)
+          }
+          api.postRenderFinished.on(drawn)
+          api.render()
+        }),
+      setRamp: (ramp: Ramp) => {
+        rampPasses.current = 0
+        savePrefs({ ramp })
+        setState((s) => ({ ...s, ramp }))
+      },
       setMetronome: (metronome: boolean) =>
         withApi((api) => {
           api.metronomeVolume = metronome ? 1 : 0
