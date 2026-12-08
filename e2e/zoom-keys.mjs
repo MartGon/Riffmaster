@@ -1,5 +1,5 @@
-// Tab zoom (buttons, Ctrl and the wheel, a pinch), keyboard shortcuts, and
-// speeding up on each loop. Dev server on 5199; needs samples/californication.gp.
+// Tab zoom (buttons, Ctrl and the wheel, a pinch), keyboard shortcuts and the
+// tooltips that name them, and speeding up on each loop. Dev server on 5199; needs samples/californication.gp.
 // `node zoom-keys.mjs [url]`
 import { chromium } from 'playwright-core'
 
@@ -287,6 +287,42 @@ const menu = await small.evaluate(() => {
 })
 check('the tempo menu fits on the phone', menu.left >= 0 && menu.right <= menu.width && menu.top >= 0, JSON.stringify(menu))
 await small.screenshot({ path: `${out}tempo-menu-phone.png` })
+
+// The buttons' tooltips name their keys, the foot pedal's too.
+const tips = await page.evaluate(() => {
+  const title = (selector) => document.querySelector(selector)?.title ?? ''
+  return {
+    play: title('.transport .play'),
+    restart: title('button[aria-label="Back to the start"]'),
+    loop: title('button[aria-label="Loop"], .transport button[title^="Loop"]'),
+    metronome: title('.transport button[title^="Metronome"]'),
+    countIn: title('.count-in > .toggle'),
+    slower: title('button[aria-label="Slower"]'),
+    faster: title('button[aria-label="Faster"]'),
+    tempo: title('.tempo-readout'),
+    slider: title('input[aria-label="Tempo"]'),
+    position: title('input[aria-label="Position"]'),
+    sections: title('.sidebar-fold'),
+    help: title('.shortcuts-button'),
+  }
+})
+const has = (tip, ...keys) => keys.every((key) => tip.includes(key))
+check(
+  'the tooltips name the keys',
+  has(tips.play, 'Space', 'Page Down') &&
+    has(tips.restart, 'Home', 'R', 'Page Up') &&
+    has(tips.loop, '(L)') &&
+    has(tips.metronome, '(M)') &&
+    has(tips.countIn, '(C)') &&
+    has(tips.slower, '−') &&
+    has(tips.faster, '+') &&
+    has(tips.tempo, '(0)') &&
+    has(tips.slider, '−', '+', '0') &&
+    has(tips.position, '←', '→', 'Shift') &&
+    has(tips.sections, 'Shift ←') &&
+    has(tips.help, '?'),
+  JSON.stringify(tips),
+)
 
 check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 await browser.close()

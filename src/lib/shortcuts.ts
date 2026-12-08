@@ -27,6 +27,14 @@ export const SHORTCUTS: { keys: string[]; what: string }[] = [
   { keys: ['?'], what: 'This list' },
 ]
 
+/** A tooltip naming the keys that do the same, such as "Back to the start (Home, R or Page Up)". Keys left null are left out. */
+export function withKeys(label: string, keys: (string | null | undefined)[]): string {
+  const named = keys.filter((key): key is string => !!key)
+  if (named.length === 0) return label
+  const last = named.pop()
+  return `${label} (${named.length > 0 ? `${named.join(', ')} or ${last}` : last})`
+}
+
 /**
  * The shortcut a key press is, if any. Letters and signs go by the
  * character typed, so they are where the keyboard's layout puts them;

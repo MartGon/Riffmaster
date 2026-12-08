@@ -48,7 +48,7 @@ export function TempoMenu({ speed, baseTempo, ready, isLooping, ramp, busy, onSp
         type="button"
         className="tempo-readout"
         disabled={!ready}
-        title="Tempo: the written tempo, and speeding up on each loop"
+        title="Tempo: the written tempo (0), and speeding up on each loop. Slower or faster with − and +"
         aria-expanded={open}
         aria-controls={`${id}-menu`}
         onClick={() => setOpen(!open)}
@@ -71,6 +71,8 @@ export function TempoMenu({ speed, baseTempo, ready, isLooping, ramp, busy, onSp
             <button
               type="button"
               className="button"
+              title="Back to the written tempo (0)"
+              aria-keyshortcuts="0"
               disabled={speed === 1}
               onClick={() => {
                 onSpeed(1)

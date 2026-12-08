@@ -39,7 +39,7 @@ import { TuningPicker } from './components/TuningPicker'
 import { isAppleTouch, preferPlayback } from './lib/audioSession'
 import { onFilesOpened, receiveShared, takeSharedBatch } from './lib/incoming'
 import { clampSpeed, SPEED_STEP } from './lib/format'
-import { isControlKey, loadPedalKeys, nextSection, pedalKeyAction, type PedalKeys, previousSection, savePedalKeys } from './lib/pedal'
+import { isControlKey, keyLabel, loadPedalKeys, nextSection, pedalKeyAction, type PedalKeys, previousSection, savePedalKeys } from './lib/pedal'
 import { type Shortcut, shortcutFor, TAKE_OWNS } from './lib/shortcuts'
 import { type CountIn, loadPrefs, MAX_VOLUME, savePrefs } from './lib/prefs'
 import { sectionAtBar } from './lib/sections'
@@ -1408,7 +1408,13 @@ export default function App() {
           {ready && state.sections.length > 0 && (
             <>
               <h2>
-                <button type="button" className="sidebar-fold" aria-expanded={sectionsShown} onClick={toggleSections}>
+                <button
+                  type="button"
+                  className="sidebar-fold"
+                  aria-expanded={sectionsShown}
+                  title={`${sectionsShown ? 'Fold the sections away' : 'Show the sections'}. Previous or next section: Shift ← or Shift →${pedalKeys.next ? `; the next also ${keyLabel(pedalKeys.next)}` : ''}`}
+                  onClick={toggleSections}
+                >
                   Sections <Icon name="down" size={12} />
                   {!sectionsShown && currentSection >= 0 && <span className="sidebar-now">{state.sections[currentSection].name}</span>}
                 </button>
@@ -1670,6 +1676,7 @@ export default function App() {
           actions={actions}
           play={playButton}
           onPlay={pressPlay}
+          pedalKeys={pedalKeys}
           practiceOpen={practice.state.open}
           practiceBusy={practiceBusy}
           onTogglePractice={togglePractice}

@@ -1,4 +1,6 @@
 import { MAX_SPEED, MIN_SPEED, SPEED_STEP } from '../lib/format'
+import { keyLabel, type PedalKeys } from '../lib/pedal'
+import { withKeys } from '../lib/shortcuts'
 import type { PlayerActions, PlayerState } from '../player/usePlayer'
 import { CountInMenu } from './CountInMenu'
 import { Icon, type IconName } from './Icon'
@@ -62,6 +64,8 @@ interface Props {
   editorOpen: boolean
   onToggleEditor: () => void
   onPedal: () => void
+  /** The foot pedal's keys, which do the same as the buttons. */
+  pedalKeys: PedalKeys
   /** Choosing bars by tapping: null when off, else the first bar tapped so far. */
   picking: { first: number | null } | null
   /**
@@ -92,6 +96,7 @@ export function Transport({
   editorOpen,
   onToggleEditor,
   onPedal,
+  pedalKeys,
   picking,
   controls,
   seekAbove,
@@ -184,7 +189,7 @@ export function Transport({
             className="play"
             disabled={play.disabled}
             aria-label={play.label}
-            title={state.canPlay ? `${play.label} (Space)` : 'Loading sounds…'}
+            title={state.canPlay ? withKeys(play.label, ['Space', pedalKeys.play && keyLabel(pedalKeys.play)]) : 'Loading sounds…'}
             onClick={onPlay}
           >
             <Icon name={play.icon} size={22} />
@@ -200,7 +205,7 @@ export function Transport({
             disabled={!playable}
             aria-label="Back to the start"
             aria-keyshortcuts="Home R"
-            title={state.hasLoopRange ? 'Back to the start of the selected bars (Home)' : 'Back to the start (Home)'}
+            title={withKeys(state.hasLoopRange ? 'Back to the start of the selected bars' : 'Back to the start', ['Home', 'R', pedalKeys.restart && keyLabel(pedalKeys.restart)])}
             onClick={actions.restart}
           >
             <Icon name="toStart" />
@@ -233,6 +238,7 @@ export function Transport({
           <input
             type="range"
             aria-label="Tempo"
+            title="Tempo. Slower or faster with − or +, the written tempo with 0"
             min={MIN_SPEED}
             max={MAX_SPEED}
             step={SPEED_STEP}

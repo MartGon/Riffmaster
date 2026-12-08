@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shortcutFor } from './shortcuts'
+import { shortcutFor, withKeys } from './shortcuts'
 
 const key = (key: string, code: string, mods: Partial<Record<'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey', boolean>> = {}) => ({
   key,
@@ -54,5 +54,15 @@ describe('shortcutFor', () => {
     expect(shortcutFor(key('x', 'KeyX'))).toBeNull()
     expect(shortcutFor(key(' ', 'Space'))).toBeNull()
     expect(shortcutFor(key('ArrowUp', 'ArrowUp'))).toBeNull()
+  })
+})
+
+describe('withKeys', () => {
+  it('names the keys that do the same, leaving out those not set', () => {
+    expect(withKeys('Play', ['Space'])).toBe('Play (Space)')
+    expect(withKeys('Play', ['Space', 'Page Down'])).toBe('Play (Space or Page Down)')
+    expect(withKeys('Back to the start', ['Home', 'R', 'Page Up'])).toBe('Back to the start (Home, R or Page Up)')
+    expect(withKeys('Back to the start', ['Home', 'R', null])).toBe('Back to the start (Home or R)')
+    expect(withKeys('Chords', [null, undefined, ''])).toBe('Chords')
   })
 })

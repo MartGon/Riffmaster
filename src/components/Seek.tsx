@@ -17,6 +17,7 @@ export function Seek({ state, actions, practiceBusy }: Props) {
       <input
         type="range"
         aria-label="Position"
+        title="Position. A bar back or on with ← or →, a section with Shift ← or Shift →"
         min={0}
         max={Math.max(1, state.endTick)}
         value={Math.min(state.currentTick, Math.max(1, state.endTick))}
