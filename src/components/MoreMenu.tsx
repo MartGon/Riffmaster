@@ -38,6 +38,7 @@ export function MoreMenu({ on, busy, children }: Props) {
         type="button"
         className="toggle"
         title="More"
+        aria-label={on > 0 ? `More, ${on} on` : 'More'}
         aria-expanded={open}
         aria-controls={`${id}-menu`}
         onClick={() => setOpen(!open)}
@@ -45,8 +46,7 @@ export function MoreMenu({ on, busy, children }: Props) {
         <Icon name="more" />
         <span className="toggle-label">More</span>
         {on > 0 && (
-          <span className="more-on">
-            <span className="visually-hidden">, on: </span>
+          <span className="more-on" aria-hidden="true">
             {on}
           </span>
         )}

@@ -649,6 +649,7 @@ export default function App() {
     }
     if (tuner.state.open) tuner.actions.close()
     editor.actions.close()
+    setTracksOpen(false)
     practice.actions.openPanel()
   }
   const toggleEditor = () => {
@@ -758,6 +759,18 @@ export default function App() {
     savePrefs({ showSidebar: !sidebarShown })
   }
   const sidebarOpen = narrow ? tracksOpen : sidebarShown
+  // Escape puts the slide-over panel away, unless a dialog opened from it has the key.
+  const drawerOpen = narrow && tracksOpen
+  useEffect(() => {
+    if (!drawerOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return
+      setTracksOpen(false)
+      if (sidebar.current?.contains(document.activeElement)) document.querySelector<HTMLElement>('.tracks-toggle')?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [drawerOpen])
   const currentSection = sectionAtBar(state.sections, state.currentBar)
 
   const toggleFingering = () => {
@@ -1204,7 +1217,8 @@ export default function App() {
       <header className="topbar">
         {inPlayer ? (
           <>
-            <button type="button" className="button" onClick={backToLibrary}>
+            {/* Named here too: on a narrow screen the word below is hidden. */}
+            <button type="button" className="button" aria-label="Library" onClick={backToLibrary}>
               <Icon name="back" />
               <span className="button-label">Library</span>
             </button>
@@ -1353,6 +1367,8 @@ export default function App() {
         inert={!inPlayer}
       >
         {/* Slid out of view on a narrow screen, the list must not take keyboard focus either. */}
+        {/* Over the tab beside the slide-over panel: a tap there only puts the panel away. */}
+        {drawerOpen && <div className="sidebar-scrim" aria-hidden="true" onClick={() => setTracksOpen(false)} />}
         <aside ref={sidebar} className="sidebar" aria-label="Sections and tracks" inert={!sidebarOpen}>
           {ready && (
             <SoundSettings

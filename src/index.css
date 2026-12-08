@@ -265,7 +265,8 @@ button:disabled {
 
 .score-wrap {
   position: relative;
-  padding: 8px 0 40px;
+  /* Room at the end for the last line to scroll clear of the zoom buttons. */
+  padding: 8px 0 64px;
 }
 
 /* A pinch on the tab sizes the tab, not the page. */
@@ -2401,6 +2402,17 @@ input[type='range'] {
     box-shadow: 4px 0 18px rgb(0 0 0 / 0.25);
   }
 
+  .sidebar-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: rgb(0 0 0 / 0.25);
+  }
+
+  .tracks-open .zoom {
+    visibility: hidden;
+  }
+
   .tempo input[type='range'] {
     width: 110px;
   }
@@ -2913,6 +2925,8 @@ input[type='range'] {
 @media (max-width: 600px) {
   .editor-tools {
     flex-direction: column;
+    /* One column: wrapped, each row would be as wide as its tools, past the screen. */
+    flex-wrap: nowrap;
     gap: 6px;
   }
 
@@ -3032,6 +3046,11 @@ input[type='range'] {
   color: var(--text);
 }
 
+/* Focused itself on a touch screen (see useModal), with no ring to show for it. */
+.dialog:focus {
+  outline: none;
+}
+
 .dialog {
   width: min(440px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
@@ -3083,8 +3102,15 @@ input[type='range'] {
 }
 
 /* Wider than the usual side-by-side fields, so "Up and down" is not cut off; a phone gets two to a row. */
+/* Each choice as wide as its longest option, so "Skipping a note" is not cut short. */
 .field-row.exercise-options {
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.field-row.exercise-options > .field {
+  flex: 1 1 auto;
+  min-width: 84px;
 }
 
 .field-row {
@@ -3348,10 +3374,6 @@ input[type='range'] {
 
   .find-note form {
     gap: 8px;
-  }
-
-  .find-note .field-row.exercise-options {
-    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   }
 
   .find-note form .dialog-buttons {
