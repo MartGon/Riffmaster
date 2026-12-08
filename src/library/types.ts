@@ -1,4 +1,5 @@
 import type { GuitarSetups } from '../player/guitarSetup'
+import type { SavedMix } from '../player/mixes'
 
 /** Playback choices remembered for each song. */
 export interface SongSettings {
@@ -23,6 +24,8 @@ export interface SongSettings {
   setups?: GuitarSetups
   /** The song's own recording to play along with, and how it lines up with the tab. Missing when none was added. */
   recording?: RecordingSettings
+  /** Mixes the player saved for the song, by name. Missing when none. */
+  mixes?: SavedMix[]
 }
 
 /**

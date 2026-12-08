@@ -16,6 +16,7 @@ import { ChoiceDialog, FormDialog } from './components/FormDialog'
 import { Fretboard } from './components/Fretboard'
 import { ChordStrip } from './components/ChordStrip'
 import { Icon } from './components/Icon'
+import { MixPresets } from './components/MixPresets'
 import { type LibraryKind, LibraryView } from './components/LibraryView'
 import { NewTabDialog } from './components/NewTabDialog'
 import { PedalDialog } from './components/PedalDialog'
@@ -64,12 +65,14 @@ import {
 } from './library/db'
 import type { RecordingSettings, Song, SongSettings, TakeRecord } from './library/types'
 import { useRecording } from './recording/useRecording'
+import { MAX_RECORDING_VOLUME } from './recording/settings'
 import { useLibrary } from './library/useLibrary'
 import { completedSteps, type PlanStep } from './plan/plan'
 import { usePlan } from './plan/usePlan'
 import { routinePlanSteps } from './routines/routine'
 import { useChosenRoutine } from './routines/useChosenRoutine'
 import { SIDEWAYS, usePlayer } from './player/usePlayer'
+import { builtInMixes, captureMix, cleanMixes, keepMix, MAX_MIX_NAME, type MixChange, type MixState, type SavedMix, savedChoices } from './player/mixes'
 import { notedBarCounts } from './player/songSize'
 import { usePinchZoom } from './player/usePinchZoom'
 import { type NewRecording, type NewTake, usePractice } from './practice/usePractice'
@@ -133,6 +136,9 @@ export default function App() {
   const [songId, setSongId] = useState<string | null>(null)
   /** The recording settings of the song as it was opened; the recording hook keeps them from there. */
   const [openedRecording, setOpenedRecording] = useState<RecordingSettings | undefined>(undefined)
+  /** Mixes saved with the song open. */
+  const [mixes, setMixes] = useState<SavedMix[]>([])
+  const [savingMix, setSavingMix] = useState(false)
   const plan = usePlan(library.songs)
   const refreshPlan = plan.refresh
   /** A routine followed instead of today's plan, chosen on this device. */
@@ -375,6 +381,7 @@ export default function App() {
       editor.actions.reset()
       editAfterLoad.current = edit
       setOpenedRecording(stored.song.settings.recording)
+      setMixes(cleanMixes(stored.song.settings.mixes, MAX_VOLUME, MAX_RECORDING_VOLUME))
       setSongId(stored.song.id)
       setTakes([])
       setHasOriginalFile(false)
@@ -569,8 +576,45 @@ export default function App() {
         ...(state.pitch !== 0 && { pitch: state.pitch }),
         ...(Object.keys(state.setups).length > 0 && { setups: state.setups }),
         ...(recording.state.settings && { recording: recording.state.settings }),
+        ...(mixes.length > 0 && { mixes }),
       } satisfies SongSettings)
     : null
+  // Mixes: what is playing now, the mixes offered for it, and setting one.
+  const recordingSettings = recording.state.info ? recording.state.settings : undefined
+  const mixState = useMemo<MixState>(
+    () => ({
+      tracks: state.tracks.map((track) => ({ ...track, tuning: track.writtenTuning })),
+      shown: state.activeTrack,
+      metronome: state.metronome,
+      recording: recordingSettings
+        ? { on: recordingSettings.on, backing: recordingSettings.backing, muteTab: recordingSettings.muteTab, volume: recordingSettings.volume }
+        : null,
+      hasBacking: recording.state.backing !== null,
+    }),
+    [state.tracks, state.activeTrack, state.metronome, recordingSettings, recording.state.backing],
+  )
+  const mixChoices = useMemo(() => [...builtInMixes(mixState), ...savedChoices(mixes)], [mixState, mixes])
+  const recordingLocked = practiceBusy || editor.state.active
+  const applyMix = (change: MixChange) => {
+    const present = (list: number[]) => list.filter((index) => state.tracks.some((track) => track.index === index))
+    // Solo first taken off, then put on, so that no moment has more tracks soloed than either mix.
+    for (const track of state.tracks) {
+      if (change.muted && track.muted !== change.muted.includes(track.index)) actions.setTrackMuted(track.index, !track.muted)
+      if (change.solo && track.solo && !change.solo.includes(track.index)) actions.setTrackSolo(track.index, false)
+      const volume = change.volumes && (change.volumes[track.index] ?? 1)
+      if (volume !== undefined && Math.abs(volume - track.volume) > 0.001) actions.setTrackVolume(track.index, volume)
+    }
+    if (change.solo) for (const index of present(change.solo)) if (!state.tracks.find((track) => track.index === index)?.solo) actions.setTrackSolo(index, true)
+    if (change.metronome !== undefined && change.metronome !== state.metronome) actions.setMetronome(change.metronome)
+    const wanted = change.recording
+    if (wanted && recordingSettings && !recordingLocked) {
+      if (wanted.backing !== undefined && recording.state.backing && wanted.backing !== recordingSettings.backing) recording.actions.setBacking(wanted.backing)
+      if (wanted.muteTab !== undefined && wanted.muteTab !== recordingSettings.muteTab) recording.actions.setMuteTab(wanted.muteTab)
+      if (wanted.volume !== undefined && wanted.volume !== recordingSettings.volume) recording.actions.setVolume(wanted.volume)
+      if (wanted.on !== undefined && wanted.on !== recordingSettings.on) recording.actions.setOn(wanted.on)
+    }
+  }
+
   useEffect(() => {
     if (!songId || !settingsJson) return
     if (pendingSave.current) window.clearTimeout(pendingSave.current.timer)
@@ -1410,6 +1454,16 @@ export default function App() {
                 </button>
               </div>
               {trackListShown && (
+                <MixPresets
+                  choices={mixChoices}
+                  state={mixState}
+                  recordingLocked={recordingLocked}
+                  onPick={(choice) => applyMix(choice.change)}
+                  onSave={() => setSavingMix(true)}
+                  onRemove={(name) => setMixes((saved) => saved.filter((mix) => mix.name !== name))}
+                />
+              )}
+              {trackListShown && (
                 <TrackList
                   tracks={state.tracks}
                   activeTrack={state.activeTrack}
@@ -1704,6 +1758,22 @@ export default function App() {
             setLibraryList(name)
           }}
           onClose={() => setRenaming(null)}
+        />
+      )}
+
+      {savingMix && ready && (
+        <FormDialog
+          title="Save mix"
+          submitLabel="Save"
+          intro="Keeps each track's mute, solo and volume, the click and the recording as they are now, with this song. A mix of the same name is replaced."
+          fields={[{ name: 'name', label: 'Name', type: 'text', required: true }]}
+          initial={{ name: `Mix ${mixes.length + 1}` }}
+          onSubmit={(values) => {
+            const name = values.name.trim().slice(0, MAX_MIX_NAME)
+            if (!name) return 'Give the mix a name.'
+            setMixes((saved) => keepMix(saved, captureMix(name, mixState)))
+          }}
+          onClose={() => setSavingMix(false)}
         />
       )}
 

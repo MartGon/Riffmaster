@@ -81,7 +81,7 @@ async function fillLibrary() {
   const alpha = await addSong(song('Alpha'), 1000)
   const beta = await addSong(song('Beta'), 1100)
   await saveEditedSong(alpha.id, bytes('Alpha edited'), { title: 'Alpha', artist: 'Someone' }, 1200)
-  await saveSongSettings(alpha.id, { speed: 0.75, trackIndex: 1, mutedTracks: [2], soloTracks: [], volumes: { 1: 1.2 }, pitch: -1 }, 1300)
+  await saveSongSettings(alpha.id, { speed: 0.75, trackIndex: 1, mutedTracks: [2], soloTracks: [], volumes: { 1: 1.2 }, pitch: -1, mixes: [{ name: 'No drums', muted: [3], solo: [], volumes: { 0: 0.5 }, metronome: true }] }, 1300)
   await saveSongLists(new Map([[alpha.id, { 'Gig set': 0 }]]), 1400)
   const first = await addTake(take(alpha.id, 2000))
   const second = await addTake(take(alpha.id, 3000))
@@ -116,7 +116,7 @@ describe('library backup', () => {
     const songs = await listSongs()
     expect(songs.map((item) => item.id).sort()).toEqual([alpha.id, beta.id].sort())
     const restored = songs.find((item) => item.id === alpha.id)!
-    expect(restored.settings).toEqual({ speed: 0.75, trackIndex: 1, mutedTracks: [2], soloTracks: [], volumes: { 1: 1.2 }, pitch: -1 })
+    expect(restored.settings).toEqual({ speed: 0.75, trackIndex: 1, mutedTracks: [2], soloTracks: [], volumes: { 1: 1.2 }, pitch: -1, mixes: [{ name: 'No drums', muted: [3], solo: [], volumes: { 0: 0.5 }, metronome: true }] })
     expect(restored.lists).toEqual({ 'Gig set': 0 })
     expect(restored.updatedAt).toBe(6000)
     expect(text((await openSong(alpha.id))!.data)).toBe('Alpha edited')

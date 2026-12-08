@@ -12,7 +12,12 @@ offline once a song has been opened.
 - **Playback:** tab and standard notation, tempo control, looping a selection of bars,
   a metronome, and a count-in of clicks or, for selected bars, of the bar before them
   (a click on another bar while playing starts again from there, counted in again),
-  section markers, a mixer with master and per-track volume, and muting tracks. The tab can
+  section markers, a mixer with master and per-track volume, and muting tracks; each track
+  shows its instrument as an icon. The **Mix**
+  menu above the track list sets it all in one click: Full band, Without my part, My part alone,
+  Drums and bass, Click only and, with the song's recording, Recording, Recording without
+  guitar and Recording and my part; the mix you have can be saved under a name with the song.
+  The tab can
   be drawn bigger or smaller from its corner, with Ctrl and the scroll wheel, or with a pinch.
   Pressing the tempo offers **Faster on each loop**: with Loop on, plain Play speeds up a
   little each time round, up to a chosen tempo. The panel

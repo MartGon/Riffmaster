@@ -1,9 +1,11 @@
 import { loadFindNote, mergeBest, saveFindNote } from '../exercises/findNote'
 import { clampSpeed } from '../lib/format'
+import { MAX_VOLUME } from '../lib/prefs'
 import { sha256 } from '../lib/ids'
 import { BUILD_VERSION } from '../lib/version'
 import { readZip, writeZip, ZipError, type ZipEntry, type ZipFile } from '../lib/zip'
-import { cleanRecordingSettings } from '../recording/settings'
+import { cleanMixes } from '../player/mixes'
+import { cleanRecordingSettings, MAX_RECORDING_VOLUME } from '../recording/settings'
 import { MAX_OFFSET_MS } from '../recording/offset'
 import { cleanRoutine } from '../routines/routine'
 import {
@@ -261,6 +263,8 @@ function cleanSettings(value: unknown): SongSettings {
   if (isObject(settings.setups)) out.setups = settings.setups as SongSettings['setups']
   const recording = cleanRecordingSettings(settings.recording)
   if (recording) out.recording = recording
+  const mixes = cleanMixes(settings.mixes, MAX_VOLUME, MAX_RECORDING_VOLUME)
+  if (mixes.length > 0) out.mixes = mixes
   return out
 }
 

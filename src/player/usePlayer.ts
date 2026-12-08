@@ -8,6 +8,7 @@ import { snapSelectionToBars } from '../lib/loopRange'
 import { listSections, type SongSection } from '../lib/sections'
 import { barAtPoint } from './barAtPoint'
 import { tracksByInterest } from './defaultTrack'
+import { type Instrument, instrumentOf } from './instrument'
 import { type AppliedSetup, applySetup, cleanSetup, type GuitarSetup, type GuitarSetups, undoSetup, writtenOf } from './guitarSetup'
 import { barStartAt, leadInStart, moveAndDraw, playbackRange } from './seek'
 import { clampZoom } from './zoom'
@@ -40,6 +41,8 @@ export interface TrackInfo {
   moved: number
   unplayable: number
   percussion: boolean
+  /** The kind of instrument, for its icon. */
+  instrument: Instrument
 }
 
 export interface PlayerState {
@@ -147,6 +150,7 @@ function describeTrack(track: alphaTab.model.Track): TrackInfo {
     moved: applied?.reduce((sum, record) => sum + record.moved, 0) ?? 0,
     unplayable: applied?.reduce((sum, record) => sum + record.unplayable, 0) ?? 0,
     percussion: staff?.isPercussion ?? false,
+    instrument: instrumentOf({ name, percussion: staff?.isPercussion ?? false, program: track.playbackInfo.program, tuning: written.tuning }),
   }
 }
 

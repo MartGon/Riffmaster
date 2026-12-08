@@ -209,6 +209,91 @@ const paths = {
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
   next: <path d="M9.5 5.5L16 12l-6.5 6.5" />,
+  /** A speaker struck through: a track muted. */
+  speakerOff: (
+    <>
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+      <path d="M16 9.5l5 5M21 9.5l-5 5" />
+    </>
+  ),
+  headphones: (
+    <>
+      <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+      <rect x="3.5" y="14" width="4" height="6.5" rx="1.5" />
+      <rect x="16.5" y="14" width="4" height="6.5" rx="1.5" />
+    </>
+  ),
+  drum: (
+    <>
+      <ellipse cx="12" cy="10" rx="8" ry="3" />
+      <path d="M4 10v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7M8 3.5l4 6.5M16 3.5l-4 6.5" />
+    </>
+  ),
+  /** A sound wave: the song's recording. */
+  wave: <path d="M4 10.5v3M8 7v10M12 4v16M16 8v8M20 10.5v3" />,
+  /** Faders: a mix. */
+  sliders: (
+    <>
+      <path d="M6 4v16M12 4v16M18 4v16" />
+      <path d="M4 14.5h4M10 8.5h4M16 16.5h4" strokeWidth="2.6" />
+    </>
+  ),
+  guitar: (
+    <>
+      <path d="M13.5 10.5L20 4M18.5 2.5l3 3" />
+      <path d="M12.5 8.5c-1.6-.9-3.4-.5-4.1 1-.4.8-1.1 1.2-2 1.3-1.9.2-3.4 1.6-3.4 3.6 0 3.3 3.3 6.6 6.6 6.6 2 0 3.4-1.5 3.6-3.4.1-.9.5-1.6 1.3-2 1.5-.7 1.9-2.5 1-4.1" />
+      <path d="M8 13l3 3" />
+    </>
+  ),
+  /** A bass clef: the bass. */
+  bass: (
+    <>
+      <path d="M5 9a4.5 4.5 0 0 1 9 0c0 5-4.5 8.5-9 11" />
+      <circle cx="6" cy="9.3" r="1.4" fill="currentColor" />
+      <path d="M18 7.5h.01M18 12.5h.01" strokeWidth="3" />
+    </>
+  ),
+  keys: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M8 13v6M12 5v14M16 13v6" />
+      <path d="M6.6 5h2.8v8H6.6zM14.6 5h2.8v8h-2.8z" fill="currentColor" stroke="none" />
+    </>
+  ),
+  /** A singer's microphone. */
+  voice: (
+    <>
+      <circle cx="15" cy="9" r="4.5" />
+      <path d="M11.8 12.2L4 20" strokeWidth="2.6" />
+      <path d="M12 6l6 6" />
+    </>
+  ),
+  /** A square wave. */
+  synth: <path d="M3 15h3V9h4v6h4V9h4v6h3" />,
+  /** A trumpet. */
+  brass: (
+    <>
+      <path d="M3 10.5v3M3 12h9" />
+      <path d="M12 10v4l8.5 4V6z" />
+      <path d="M6 12v3.5h4V12" />
+    </>
+  ),
+  /** A clarinet. */
+  wind: (
+    <>
+      <path d="M12 2.5v13.5" strokeWidth="3.5" />
+      <path d="M8.5 16h7l1.5 5H7z" />
+      <path d="M16.5 5.5h.01M16.5 9h.01M16.5 12.5h.01" strokeWidth="2.6" />
+    </>
+  ),
+  /** A violin. */
+  strings: (
+    <>
+      <path d="M12 2.5v4.5" />
+      <path d="M9.5 7C8 7 7 8.2 7 9.6c0 1 .6 1.6.6 2.4S6.5 13.6 6.5 15.3C6.5 18.2 9 21 12 21s5.5-2.8 5.5-5.7c0-1.7-1.1-2.5-1.1-3.3s.6-1.4.6-2.4C17 8.2 16 7 14.5 7z" />
+      <path d="M12 7v10.5M10.3 15.5h3.4" />
+    </>
+  ),
   keyboard: (
     <>
       <rect x="3" y="6" width="18" height="12" rx="2" />

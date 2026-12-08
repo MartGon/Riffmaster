@@ -1,5 +1,20 @@
 import { MAX_VOLUME } from '../lib/prefs'
+import { type Instrument, INSTRUMENT_NAMES } from '../player/instrument'
+import { Icon, type IconName } from './Icon'
 import type { PlayerActions, TrackInfo } from '../player/usePlayer'
+
+const ICONS: Record<Instrument, IconName> = {
+  guitar: 'guitar',
+  bass: 'bass',
+  drums: 'drum',
+  keys: 'keys',
+  voice: 'voice',
+  synth: 'synth',
+  strings: 'strings',
+  brass: 'brass',
+  wind: 'wind',
+  other: 'notation',
+}
 
 interface Props {
   tracks: TrackInfo[]
@@ -28,9 +43,14 @@ export function TrackList({ tracks, activeTrack, actions, locked = false, volume
               onPick?.()
             }}
           >
-            <span className="track-title">{track.label}</span>
-            {track.detail && <span className="track-detail">{track.detail}</span>}
-            {!volumes && track.volume !== 1 && <span className="track-detail">Volume {Math.round(track.volume * 100)}%</span>}
+            <span className="track-icon" title={INSTRUMENT_NAMES[track.instrument]}>
+              <Icon name={ICONS[track.instrument]} size={18} />
+            </span>
+            <span className="track-text">
+              <span className="track-title">{track.label}</span>
+              {track.detail && <span className="track-detail">{track.detail}</span>}
+              {!volumes && track.volume !== 1 && <span className="track-detail">Volume {Math.round(track.volume * 100)}%</span>}
+            </span>
           </button>
           <button
             type="button"
