@@ -9,6 +9,7 @@ import { listSections, type SongSection } from '../lib/sections'
 import { barAtPoint } from './barAtPoint'
 import { tracksByInterest } from './defaultTrack'
 import { type Instrument, instrumentOf } from './instrument'
+import { loadScore, numberBarsInOrder } from './pickup'
 import { type AppliedSetup, applySetup, cleanSetup, type GuitarSetup, type GuitarSetups, undoSetup, writtenOf } from './guitarSetup'
 import { barStartAt, leadInStart, moveAndDraw, playbackRange } from './seek'
 import { clampZoom } from './zoom'
@@ -637,6 +638,7 @@ export function usePlayer() {
     })
 
     api.scoreLoaded.on((score) => {
+      numberBarsInOrder(score)
       if (loopAfterLoad.current) loopAfterLoad.current.score = score
       const settings = pendingSettings.current
       const speed = clampSpeed(settings?.speed ?? 1)
@@ -1156,7 +1158,16 @@ export function usePlayer() {
     setPicking(null)
     pendingSettings.current = settings
     setState((s) => ({ ...s, status: 'loading', loadFailed: false, error: null }))
-    api.load(new Uint8Array(data), [0])
+    const bytes = new Uint8Array(data)
+    let score: alphaTab.model.Score
+    try {
+      score = loadScore(bytes, api.settings)
+    } catch {
+      // alphaTab reads the file again and reports why it could not.
+      api.load(bytes, [0])
+      return
+    }
+    api.load(score, [0])
   }, [])
 
   const actions = useMemo(() => {

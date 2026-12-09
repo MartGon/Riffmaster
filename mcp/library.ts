@@ -5,6 +5,7 @@ import * as alphaTab from '@coderline/alphatab'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Routine, Song, TakeRecord } from '../src/library/types.ts'
 import type { SongSizes } from '../src/plan/plan.ts'
+import { markPickup } from '../src/player/pickup.ts'
 import { notedBarCounts } from '../src/player/songSize.ts'
 import { cleanRoutine } from '../src/routines/routine.ts'
 import { missingTable } from '../src/sync/supabaseRemote.ts'
@@ -81,7 +82,7 @@ function cacheDir(): string {
 function loadScore(data: Uint8Array): alphaTab.model.Score {
   const settings = new alphaTab.Settings()
   settings.core.logLevel = alphaTab.LogLevel.None
-  return alphaTab.importer.ScoreLoader.loadScoreFromBytes(data, settings)
+  return markPickup(alphaTab.importer.ScoreLoader.loadScoreFromBytes(data, settings), settings)
 }
 
 /** Reads the signed-in user's synced library, a little at a time and kept for a few seconds. */

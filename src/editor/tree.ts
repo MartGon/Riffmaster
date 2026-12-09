@@ -1,4 +1,5 @@
 import * as alphaTab from '@coderline/alphatab'
+import { forgetBarNumbers } from '../player/pickup'
 
 /**
  * A song in alphaTab's serialized form: nested `Map`s and arrays, keyed by
@@ -10,7 +11,9 @@ export type JsMap = Map<string, unknown>
 export type Path = (string | number)[]
 
 export function serialize(score: alphaTab.model.Score): ScoreJs {
-  return alphaTab.model.JsonConverter.scoreToJsObject(score) as ScoreJs
+  const js = alphaTab.model.JsonConverter.scoreToJsObject(score) as ScoreJs
+  forgetBarNumbers(js.get('masterbars') as JsMap[])
+  return js
 }
 
 function step(node: unknown, key: string | number): unknown {
