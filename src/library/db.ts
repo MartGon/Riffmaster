@@ -93,7 +93,7 @@ export function setBlockedHandler(handler: (() => void) | null): void {
 }
 
 export function db(): Promise<IDBPDatabase<LibrarySchema>> {
-  dbPromise ??= openDB<LibrarySchema>('riffmaster', 7, {
+  dbPromise ??= openDB<LibrarySchema>('riffmaster', 8, {
     async upgrade(database, oldVersion, _newVersion, transaction) {
       if (oldVersion < 1) {
         const songs = database.createObjectStore('songs', { keyPath: 'id' })
@@ -127,6 +127,11 @@ export function db(): Promise<IDBPDatabase<LibrarySchema>> {
       if (oldVersion < 7) {
         database.createObjectStore('songBacking', { keyPath: 'songId' })
         database.createObjectStore('songBackingData')
+      }
+      if (oldVersion < 8) {
+        // Some libraries reached version 4 without the store for a take's
+        // audio, so every transaction that names it failed.
+        if (!database.objectStoreNames.contains('recordingAudio')) database.createObjectStore('recordingAudio')
       }
     },
     blocked() {

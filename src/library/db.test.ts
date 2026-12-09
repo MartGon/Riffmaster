@@ -191,6 +191,34 @@ describe('practice history', () => {
     expect(await listSongs()).toHaveLength(1)
     expect(await listTakes(a.id)).toHaveLength(1)
   })
+
+  it('adds the store for recorded audio when a library lacks it', async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('riffmaster', 7)
+      request.onupgradeneeded = () => {
+        const database = request.result
+        database.createObjectStore('songs', { keyPath: 'id' }).createIndex('hash', 'hash')
+        database.createObjectStore('files')
+        database.createObjectStore('takes', { keyPath: 'id' }).createIndex('songId', 'songId')
+        database.createObjectStore('outbox')
+        database.createObjectStore('syncMeta')
+        const recordings = database.createObjectStore('recordings', { keyPath: 'takeId' })
+        recordings.createIndex('songId', 'songId')
+        recordings.createIndex('at', 'at')
+        for (const name of ['routines', 'songAudio', 'songBacking']) database.createObjectStore(name, { keyPath: name === 'routines' ? 'id' : 'songId' })
+        database.createObjectStore('songAudioData')
+        database.createObjectStore('songBackingData')
+      }
+      request.onsuccess = () => {
+        request.result.close()
+        resolve()
+      }
+      request.onerror = () => reject(request.error)
+    })
+    const a = await addSong(song('A'), 1000)
+    await deleteSong(a.id, 2000)
+    expect(await listSongs()).toEqual([])
+  })
 })
 
 describe('edited songs', () => {
