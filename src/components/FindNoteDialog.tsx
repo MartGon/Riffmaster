@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { type CSSProperties, useEffect, useId, useRef } from 'react'
 import {
   bestKey,
   difficultyFactor,
@@ -24,6 +24,10 @@ interface Props {
 }
 
 const seconds = (value: number) => `${value.toFixed(2)} s`
+
+/** Each string's colour, counted from the lowest so a bass shares the guitar's; lower strings also draw thicker. */
+const stringStyle = (open: number[], index: number) =>
+  ({ '--string': `var(--string-${index})`, '--gauge': `${3 + ((open.length - 1 - index) * 5) / (open.length - 1)}px` }) as CSSProperties
 
 /** A game: shown a string and a note, play it as fast as you can. */
 export function FindNoteDialog({ onClose }: Props) {
@@ -137,6 +141,7 @@ export function FindNoteDialog({ onClose }: Props) {
                   aria-pressed={settings.strings.includes(index)}
                   aria-label={stringLabel(open, index)}
                   title={stringLabel(open, index)}
+                  style={stringStyle(open, index)}
                   onClick={() => changeSettings({ strings: toggleString(settings, index) })}
                 >
                   <small>{open.length - index}</small> {openName(midi)}
@@ -182,8 +187,12 @@ export function FindNoteDialog({ onClose }: Props) {
           {view.phase === 'opening' && <p className="find-note-wait">Opening the microphone…</p>}
           {view.phase === 'count' && <p className="find-note-count">{view.count}</p>}
           {(view.phase === 'asking' || view.phase === 'answered') && view.target && (
-            <div className={`find-note-prompt ${view.last ? (view.last.found ? 'right' : 'missed') : ''}`}>
+            <div
+              className={`find-note-prompt ${view.last ? (view.last.found ? 'right' : 'missed') : ''}`}
+              style={stringStyle(open, view.target.string)}
+            >
               <span className="find-note-string">{stringLabel(open, view.target.string)}</span>
+              <span className="find-note-wire" aria-hidden="true" />
               <strong className="find-note-name">{noteLabel(view.target.midi)}</strong>
               <span className="find-note-zone">{zoneLabel(view.target, settings.neck)}</span>
               <p className="find-note-status" aria-hidden="true">
@@ -239,7 +248,7 @@ export function FindNoteDialog({ onClose }: Props) {
               <h3>Worth another look</h3>
               <ul>
                 {summary.worst.map((item) => (
-                  <li key={`${item.target.string}-${item.target.midi}`}>
+                  <li key={`${item.target.string}-${item.target.midi}`} style={stringStyle(open, item.target.string)}>
                     {noteLabel(item.target.midi)} on the {stringLabel(open, item.target.string)}: fret {item.target.fret}
                   </li>
                 ))}
