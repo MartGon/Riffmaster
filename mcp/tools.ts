@@ -17,6 +17,7 @@ import {
 import { WARMUPS } from '../src/plan/warmups.ts'
 import { tracksByInterest } from '../src/player/defaultTrack.ts'
 import { scoredBars } from '../src/player/songSize.ts'
+import { GM_SOUNDS } from '../src/player/sounds.ts'
 import { troubleBars } from '../src/practice/history.ts'
 import { barCredit, barStandings, isMastered, practiceStreak, songProgress, weekMinutes } from '../src/practice/progress.ts'
 import { timingHabits } from '../src/practice/tendencies.ts'
@@ -187,6 +188,10 @@ export async function getSong(source: Source, args: { song: string }) {
         `track ${Number(index) + 1}`,
         { capo: setup.capo ?? 0, string_shifts_high_to_low: setup.strings ?? [] },
       ]),
+    ),
+    // Sounds the player chose in the app in place of the file's.
+    track_sounds: Object.fromEntries(
+      Object.entries(settings.sounds ?? {}).map(([index, program]) => [`track ${Number(index) + 1}`, GM_SOUNDS[program] ?? `program ${program}`]),
     ),
   }
   const base = { id: song.id, title: song.title, artist: song.artist, file: song.fileName, added: when(song.addedAt), lists: Object.keys(listsOf(song)), app_settings: appSettings }

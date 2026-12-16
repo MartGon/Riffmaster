@@ -21,6 +21,7 @@ import {
   saveSongAudio,
 } from './db'
 import { listsOf, mergeLists, sameLists } from './lists'
+import { cleanSounds } from '../player/sounds'
 import type { BarTally, Routine, Song, SongAudioInfo, SongSettings, TakeRecord, TakeRecording, TimingGroup, TimingTally } from './types'
 
 /**
@@ -261,6 +262,8 @@ function cleanSettings(value: unknown): SongSettings {
   // The player checks both against the song when it opens it.
   if (Number.isInteger(settings.pitch) && settings.pitch !== 0) out.pitch = settings.pitch as number
   if (isObject(settings.setups)) out.setups = settings.setups as SongSettings['setups']
+  const sounds = cleanSounds(settings.sounds)
+  if (sounds) out.sounds = sounds
   const recording = cleanRecordingSettings(settings.recording)
   if (recording) out.recording = recording
   const mixes = cleanMixes(settings.mixes, MAX_VOLUME, MAX_RECORDING_VOLUME)

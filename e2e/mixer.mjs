@@ -23,7 +23,7 @@ const bass = 'input[aria-label^="Volume of"][aria-label*="Bass"]'
 const read = () =>
   page.evaluate(() => ({
     master: document.querySelector('.master-volume .volume-value').textContent,
-    bass: [...document.querySelectorAll('.track')].find((e) => e.textContent.includes('Bass')).querySelector('.volume-value').textContent,
+    bass: [...document.querySelectorAll('.track')].find((e) => e.querySelector('.track-name').textContent.includes('Bass')).querySelector('.volume-value').textContent,
     player: window.__riffmaster.api().masterVolume,
   }))
 check('the volumes are folded away', (await page.$('.track-volume')) === null && !(await page.isVisible(master)))

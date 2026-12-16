@@ -1,5 +1,6 @@
 import type { GuitarSetups } from '../player/guitarSetup'
 import type { SavedMix } from '../player/mixes'
+import type { TrackSounds } from '../player/sounds'
 
 /** Playback choices remembered for each song. */
 export interface SongSettings {
@@ -22,6 +23,11 @@ export interface SongSettings {
    * is shown in frets for that guitar; the sound is unchanged. Missing when none.
    */
   setups?: GuitarSetups
+  /**
+   * General MIDI sounds the tracks play instead of the file's, by track
+   * index. The file is unchanged. Missing when none.
+   */
+  sounds?: TrackSounds
   /** The song's own recording to play along with, and how it lines up with the tab. Missing when none was added. */
   recording?: RecordingSettings
   /** Mixes the player saved for the song, by name. Missing when none. */

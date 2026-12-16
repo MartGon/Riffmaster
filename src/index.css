@@ -3593,6 +3593,23 @@ kbd {
   padding: 0 0 6px 10px;
 }
 
+.track-sound {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 6px 10px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.track-sound select {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  font-size: 0.8rem;
+}
+
 .track-volume input,
 .master-volume input {
   flex: 1;

@@ -575,6 +575,7 @@ export default function App() {
         // Left out at 0, so songs saved before it existed are not rewritten.
         ...(state.pitch !== 0 && { pitch: state.pitch }),
         ...(Object.keys(state.setups).length > 0 && { setups: state.setups }),
+        ...(Object.keys(state.sounds).length > 0 && { sounds: state.sounds }),
         ...(recording.state.settings && { recording: recording.state.settings }),
         ...(mixes.length > 0 && { mixes }),
       } satisfies SongSettings)
@@ -1492,7 +1493,7 @@ export default function App() {
                     {activeTrack && <span className="sidebar-now">{activeTrack.label}</span>}
                   </button>
                 </h2>
-                <button type="button" className="toggle" aria-pressed={volumesShown} title="The volume of each track" onClick={toggleVolumes}>
+                <button type="button" className="toggle" aria-pressed={volumesShown} title="The volume and sound of each track" onClick={toggleVolumes}>
                   Volumes
                 </button>
               </div>
@@ -1513,6 +1514,7 @@ export default function App() {
                   actions={actions}
                   locked={practiceBusy}
                   volumes={volumesShown}
+                  sounds={state.sounds}
                   onPick={() => setTracksOpen(false)}
                 />
               )}

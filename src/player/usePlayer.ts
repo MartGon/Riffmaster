@@ -10,6 +10,7 @@ import { barAtPoint } from './barAtPoint'
 import { tracksByInterest } from './defaultTrack'
 import { type Instrument, instrumentOf } from './instrument'
 import { loadScore, numberBarsInOrder } from './pickup'
+import { applySounds, cleanSounds, type TrackSounds } from './sounds'
 import { type AppliedSetup, applySetup, cleanSetup, type GuitarSetup, type GuitarSetups, undoSetup, writtenOf } from './guitarSetup'
 import { barStartAt, leadInStart, moveAndDraw, playbackRange } from './seek'
 import { clampZoom } from './zoom'
@@ -44,6 +45,8 @@ export interface TrackInfo {
   percussion: boolean
   /** The kind of instrument, for its icon. */
   instrument: Instrument
+  /** The General MIDI sound the file gives the track. */
+  writtenSound: number
 }
 
 export interface PlayerState {
@@ -83,6 +86,8 @@ export interface PlayerState {
   pitch: number
   /** The player's capo and retuned strings, by track index. */
   setups: GuitarSetups
+  /** Sounds the player chose in place of the file's, by track index. */
+  sounds: TrackSounds
   /** Named parts of the song, as marked in the file. */
   sections: SongSection[]
   /** Bar the playback position is in, counted from 0. */
@@ -118,6 +123,7 @@ const initialState: PlayerState = {
   masterVolume: 1,
   pitch: 0,
   setups: {},
+  sounds: {},
   sections: [],
   currentBar: 0,
   zoom: 1,
@@ -152,7 +158,19 @@ function describeTrack(track: alphaTab.model.Track): TrackInfo {
     unplayable: applied?.reduce((sum, record) => sum + record.unplayable, 0) ?? 0,
     percussion: staff?.isPercussion ?? false,
     instrument: instrumentOf({ name, percussion: staff?.isPercussion ?? false, program: track.playbackInfo.program, tuning: written.tuning }),
+    writtenSound: track.playbackInfo.program,
   }
+}
+
+/** The stored sounds that fit the song: for tracks it has, with pitches, and other than the file's own. */
+function soundsFor(score: alphaTab.model.Score, stored: unknown): TrackSounds {
+  const out: TrackSounds = {}
+  for (const [index, program] of Object.entries(cleanSounds(stored) ?? {})) {
+    const track = score.tracks[Number(index)]
+    if (!track || track.staves.some((staff) => staff.isPercussion) || track.playbackInfo.program === program) continue
+    out[Number(index)] = program
+  }
+  return out
 }
 
 /** Re-frets a track for the player's guitar, or puts it back as written. Returns the setup kept. */
@@ -462,6 +480,10 @@ export function usePlayer() {
   const pendingSettings = useRef<SongSettings | null>(null)
   /** Every track silent, as while a recording of the song plays; the tracks' own mute is kept for afterwards. */
   const instrumentsMuted = useRef(false)
+  /** Sounds chosen in place of the file's; they are put into the song's MIDI data each time it is made. */
+  const soundsRef = useRef<TrackSounds>({})
+  /** Makes the song's MIDI data again for a changed sound, keeping position, selection and the mixer. */
+  const reloadSoundsRef = useRef<(() => void) | null>(null)
   /** Bars of the current selection, so it can be drawn again on another track. */
   const selectedBars = useRef<{ first: number; last: number } | null>(null)
   /** Position and looping to keep when an edited version of the song replaces it. */
@@ -675,6 +697,10 @@ export function usePlayer() {
       if (firstTrack && api.tracks[0] !== firstTrack) api.renderTracks([firstTrack])
       const muted = new Set(settings?.mutedTracks ?? [])
       const solo = new Set(settings?.soloTracks ?? [])
+      const sounds = soundsFor(score, settings?.sounds)
+      soundsRef.current = sounds
+      // A changed sound's reload does not carry over to another song.
+      soundReload = null
       patch({
         status: 'ready',
         loadFailed: false,
@@ -692,6 +718,7 @@ export function usePlayer() {
         speed,
         pitch,
         setups,
+        sounds,
         isLooping: kept?.isLooping ?? false,
         hasLoopRange: false,
         isPlaying: false,
@@ -753,6 +780,27 @@ export function usePlayer() {
 
     /** Reloads of the song's MIDI data made only to leave a count-in; they change nothing else. */
     let quietMidiLoads = 0
+    // The sounds the player chose go into the MIDI data before the
+    // synthesizer gets it, which loads the instruments it names.
+    api.midiLoad.on((midi) => {
+      if (api.score) applySounds(midi, api.score, soundsRef.current)
+    })
+    /** What to put back once the song's MIDI data is made again with a changed sound. */
+    let soundReload: { tick: number; range: { startTick: number; endTick: number } | null; playing: boolean } | null = null
+    reloadSoundsRef.current = () => {
+      if (!api.score || rebuilt) return
+      // A reload sent while one is under way puts back what was there before the first.
+      if (!soundReload) {
+        const range = api.playbackRange
+        soundReload = {
+          tick: api.tickPosition,
+          range: range ? { startTick: range.startTick, endTick: range.endTick } : null,
+          playing: api.playerState === alphaTab.synth.PlayerState.Playing,
+        }
+      }
+      if (soundReload.playing) api.pause()
+      api.loadMidiForScore()
+    }
     // Mute and solo live in the synthesizer, which is ready for the new
     // song once its MIDI data has been generated.
     api.midiLoaded.on(() => {
@@ -772,6 +820,23 @@ export function usePlayer() {
         }
       }
       if (!score) return
+      if (soundReload && !rebuilt) {
+        const back = soundReload
+        soundReload = null
+        const tracks = stateRef.current.tracks
+        const info = (index: number) => tracks.find((t) => t.index === index)
+        applyMixer(
+          score,
+          (index) => info(index)?.muted ?? false,
+          (index) => info(index)?.solo ?? false,
+          (index) => info(index)?.volume ?? 1,
+          stateRef.current.pitch,
+        )
+        if (back.range) api.playbackRange = playbackRange(back.range)
+        api.tickPosition = back.tick
+        if (back.playing) api.play()
+        return
+      }
       if (rebuilt) {
         if (!rebuilt.sounds) return
         const back = rebuilt
@@ -910,6 +975,7 @@ export function usePlayer() {
      */
     function rebuildAudio() {
       if (rebuilt) return
+      soundReload = null
       window.clearInterval(stallTimer)
       releaseLeadIn()
       // A take's own wider range ends with the take, so it is not the one to put back.
@@ -1274,6 +1340,11 @@ export function usePlayer() {
             const index = moved(track.index)
             if (index !== null && exists(index) && track.volume !== 1) volumes[index] = track.volume
           }
+          const sounds: TrackSounds = {}
+          for (const [track, program] of Object.entries(current.sounds)) {
+            const index = moved(Number(track))
+            if (index !== null && exists(index)) sounds[index] = program
+          }
           pendingSettings.current = {
             speed: current.speed,
             trackIndex: exists(trackIndex) ? trackIndex : null,
@@ -1281,6 +1352,7 @@ export function usePlayer() {
             soloTracks: pick('solo'),
             volumes,
             pitch: current.pitch,
+            sounds,
             // None: editing is only offered with the tab as written.
           }
           // A second edit can come before the first one's song is ready; the
@@ -1401,6 +1473,18 @@ export function usePlayer() {
             else delete setups[index]
             return { ...s, setups, tracks: s.tracks.map((info) => (info.index === index ? { ...info, ...describeTrack(track), muted: info.muted, solo: info.solo, volume: info.volume } : info)) }
           })
+        }),
+      /** Plays a track with another General MIDI sound; null for the file's own. The tab is unchanged. */
+      setTrackSound: (index: number, program: number | null) =>
+        withApi((api) => {
+          const track = findTrack(api, index)
+          if (!track || track.staves.some((staff) => staff.isPercussion)) return
+          const next = { ...soundsRef.current }
+          if (program === null || program === track.playbackInfo.program) delete next[index]
+          else next[index] = program
+          soundsRef.current = next
+          setState((s) => ({ ...s, sounds: next }))
+          reloadSoundsRef.current?.()
         }),
       showTrack: (index: number) =>
         withApi((api) => {
