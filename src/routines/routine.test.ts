@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { completedSteps } from '../plan/plan'
 import type { TakeRecord } from '../library/types'
-import { cleanRoutine, routineMinutes, routinePlanSteps } from './routine'
+import { cleanRoutine, followMerges, mergedSongs, routineMinutes, routinePlanSteps } from './routine'
 
 const routine = cleanRoutine({
   id: 'r',
@@ -45,5 +45,30 @@ describe('routinePlanSteps', () => {
     const take = { id: 't', songId: 's1', at: now - 1000, trackIndex: 1, startBar: 3, endBar: 10 } as TakeRecord
     const done = completedSteps(steps, [take], [{ id: 's1', fileName: 's1.gp' }], now)
     expect([...done]).toEqual(['routine:r:b'])
+  })
+})
+
+describe('followMerges', () => {
+  const song = (id: string, mergedInto?: string, deleted = mergedInto !== undefined) => ({ id, deletedAt: deleted ? 1 : null, ...(mergedInto && { mergedInto }) })
+
+  it('finds the song kept for each one merged, through merges of merges', () => {
+    const merged = mergedSongs([song('old', 'mid'), song('mid', 'kept'), song('kept'), song('gone', 'removed'), song('removed', undefined, true)])
+    expect([...merged]).toEqual([
+      ['old', 'kept'],
+      ['mid', 'kept'],
+    ])
+  })
+
+  it('puts the steps of a merged song on the song kept, and leaves the rest', () => {
+    const merged = mergedSongs([song('s1', 's9'), song('s9')])
+    const followed = followMerges(routine, merged)
+    expect(followed.steps.map((step) => step.songId)).toEqual(routine.steps.map((step) => (step.songId === 's1' ? 's9' : step.songId)))
+    expect(followMerges(routine, new Map())).toBe(routine)
+    // Takes were moved to the song kept, so they tick the step off there.
+    const now = new Date(2026, 11, 6, 12).getTime()
+    const steps = routinePlanSteps(followed, [{ id: 's9', title: 'Kept' }])
+    expect(steps[1].title).toBe('Kept')
+    const take = { id: 't', songId: 's9', at: now - 1000, trackIndex: 1, startBar: 3, endBar: 10 } as TakeRecord
+    expect([...completedSteps(steps, [take], [{ id: 's9', fileName: 's9.gp' }], now)]).toEqual(['routine:r:b'])
   })
 })

@@ -1,6 +1,7 @@
 import { randomId, sha256 } from '../lib/ids'
 import { type DBSchema, type IDBPDatabase, type IDBPTransaction, openDB } from 'idb'
 import { type ListChanges, sameLists } from './lists'
+import { followMerges, mergedSongs } from '../routines/routine'
 import { defaultSongSettings, type Routine, type Song, type SongAudioInfo, type SongAudioPart, type SongSettings, type TakeRecord, type TakeRecording } from './types'
 
 /**
@@ -552,8 +553,13 @@ export async function clearTakes(songId: string, trackIndex: number): Promise<vo
 
 /** Routines not deleted, most recently changed first. */
 export async function listRoutines(): Promise<Routine[]> {
-  const all = await (await db()).getAll('routines')
-  return all.filter((routine) => routine.deletedAt === null).sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
+  const database = await db()
+  const [all, songs] = await Promise.all([database.getAll('routines'), database.getAll('songs')])
+  const merged = mergedSongs(songs)
+  return all
+    .filter((routine) => routine.deletedAt === null)
+    .map((routine) => followMerges(routine, merged))
+    .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
 }
 
 /** Keeps a routine, new or changed, for sync to send. */

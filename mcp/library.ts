@@ -7,7 +7,7 @@ import type { Routine, Song, TakeRecord } from '../src/library/types.ts'
 import type { SongSizes } from '../src/plan/plan.ts'
 import { markPickup } from '../src/player/pickup.ts'
 import { notedBarCounts } from '../src/player/songSize.ts'
-import { cleanRoutine } from '../src/routines/routine.ts'
+import { cleanRoutine, followMerges, mergedSongs } from '../src/routines/routine.ts'
 import { missingTable } from '../src/sync/supabaseRemote.ts'
 import { signedInUser } from './connect.ts'
 
@@ -56,10 +56,11 @@ export function libraryFromRows(songRows: Song[], takeRows: TakeRow[], routineRo
   takes.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
   const routines: Routine[] = []
   const routineVersions = new Map<string, number>()
+  const merged = mergedSongs(songRows)
   for (const row of routineRows ?? []) {
     routineVersions.set(row.id, row.updatedAt)
     const routine = cleanRoutine({ ...(typeof row.record === 'object' && row.record ? row.record : {}), id: row.id, updatedAt: row.updatedAt })
-    if (routine && routine.deletedAt === null) routines.push(routine)
+    if (routine && routine.deletedAt === null) routines.push(followMerges(routine, merged))
   }
   routines.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
   return { songs: songRows.filter((song) => song.deletedAt === null), takes, routines, routineVersions, routinesAvailable: routineRows !== null }

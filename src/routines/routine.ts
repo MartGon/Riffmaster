@@ -79,6 +79,33 @@ export function cleanRoutine(value: unknown): Routine | null {
   }
 }
 
+/**
+ * For each song merged into another (the same file added on two devices),
+ * the song kept in its place, following merges of merges; only those that
+ * end at a song still in the library.
+ */
+export function mergedSongs(songs: Pick<Song, 'id' | 'deletedAt' | 'mergedInto'>[]): Map<string, string> {
+  const byId = new Map(songs.map((song) => [song.id, song]))
+  const out = new Map<string, string>()
+  for (const song of songs) {
+    if (song.deletedAt === null || !song.mergedInto) continue
+    let current: (typeof songs)[number] | undefined = song
+    for (let hops = 0; current && current.deletedAt !== null && current.mergedInto && hops < 20; hops++) current = byId.get(current.mergedInto)
+    if (current && current.deletedAt === null) out.set(song.id, current.id)
+  }
+  return out
+}
+
+/**
+ * A routine with each step on the song now kept for the one it was made
+ * with: merging two copies of a song moves its takes, but a routine still
+ * names the copy that went.
+ */
+export function followMerges(routine: Routine, merged: Map<string, string>): Routine {
+  if (!routine.steps.some((step) => step.songId && merged.has(step.songId))) return routine
+  return { ...routine, steps: routine.steps.map((step) => (step.songId && merged.has(step.songId) ? { ...step, songId: merged.get(step.songId)! } : step)) }
+}
+
 /** The id a routine's step has among plan steps, which tells it apart from the plan's own. */
 export const routineStepId = (routine: Pick<Routine, 'id'>, step: Pick<RoutineStep, 'id'>) => `routine:${routine.id}:${step.id}`
 

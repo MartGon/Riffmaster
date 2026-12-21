@@ -22,6 +22,7 @@ import {
 } from './db'
 import { listsOf, mergeLists, sameLists } from './lists'
 import { cleanSounds } from '../player/sounds'
+import { followMerges, mergedSongs } from '../routines/routine'
 import type { BarTally, Routine, Song, SongAudioInfo, SongSettings, TakeRecord, TakeRecording, TimingGroup, TimingTally } from './types'
 
 /**
@@ -149,7 +150,8 @@ export function backupFileName(at: number): string {
 export async function makeBackup(options: { recordings: boolean; songAudio: boolean }, now = Date.now()): Promise<{ blob: Blob; name: string }> {
   const database = await db()
   const tx = database.transaction(['songs', 'files', 'takes', 'routines', 'recordings', 'songAudio', 'songBacking'])
-  const songs = (await tx.objectStore('songs').getAll())
+  const allSongs = await tx.objectStore('songs').getAll()
+  const songs = allSongs
     .filter((song) => song.deletedAt === null)
     .sort((a, b) => a.addedAt - b.addedAt || a.id.localeCompare(b.id))
   const entries: ZipEntry[] = []
@@ -174,7 +176,11 @@ export async function makeBackup(options: { recordings: boolean; songAudio: bool
   const live = new Set(backupSongs.map((song) => song.id))
   const takes = (await tx.objectStore('takes').getAll()).filter((take) => live.has(take.songId)).sort((a, b) => a.at - b.at)
   const takeIds = new Set(takes.map((take) => take.id))
-  const routines = (await tx.objectStore('routines').getAll()).filter((routine) => routine.deletedAt === null)
+  // A backup leaves out songs merged into others, so their routines are put on the songs kept.
+  const merged = mergedSongs(allSongs)
+  const routines = (await tx.objectStore('routines').getAll())
+    .filter((routine) => routine.deletedAt === null)
+    .map((routine) => followMerges(routine, merged))
   const infos = options.recordings ? (await tx.objectStore('recordings').getAll()).filter((info) => takeIds.has(info.takeId)) : []
   const audioInfos: SongAudioInfo[] = options.songAudio ? (await tx.objectStore('songAudio').getAll()).filter((info) => live.has(info.songId)) : []
   const backingInfos = new Map(options.songAudio ? (await tx.objectStore('songBacking').getAll()).map((info) => [info.songId, info]) : [])
