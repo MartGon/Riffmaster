@@ -1,3 +1,4 @@
+import { cleanResults, loadChordSwap, mergeResults, saveChordSwap, type SwapResult } from '../exercises/chordSwap'
 import { loadFindNote, mergeBest, saveFindNote } from '../exercises/findNote'
 import { clampSpeed } from '../lib/format'
 import { MAX_VOLUME } from '../lib/prefs'
@@ -75,6 +76,8 @@ interface Manifest {
   songAudio: BackupSongAudio[]
   /** Best scores in Find the note, by game. */
   findNoteBest: Record<string, number>
+  /** Results of Chord swap. Missing in backups made before it. */
+  chordSwaps: SwapResult[]
 }
 
 export interface BackupSummary {
@@ -224,6 +227,7 @@ export async function makeBackup(options: { recordings: boolean; songAudio: bool
     recordings,
     songAudio,
     findNoteBest: loadFindNote().best,
+    chordSwaps: loadChordSwap().results,
   }
   const json = new TextEncoder().encode(JSON.stringify(manifest, null, 1))
   // The description first, so it is found at once by anyone looking inside.
@@ -442,7 +446,7 @@ export async function readBackup(file: Blob, now = Date.now()): Promise<BackupCo
     for (const [key, value] of Object.entries(raw.findNoteBest)) if (time(value) !== null) findNoteBest[key] = value as number
   }
   const createdAt = time(raw.createdAt) ?? 0
-  const manifest: Manifest = { format: BACKUP_FORMAT, version: raw.version, createdAt, app: text(raw.app, 64), songs, takes, routines, recordings, songAudio, findNoteBest }
+  const manifest: Manifest = { format: BACKUP_FORMAT, version: raw.version, createdAt, app: text(raw.app, 64), songs, takes, routines, recordings, songAudio, findNoteBest, chordSwaps: cleanResults(raw.chordSwaps) }
   return {
     createdAt,
     manifest,
@@ -588,6 +592,10 @@ export async function restoreBackup(contents: BackupContents, now = Date.now()):
   if (Object.keys(manifest.findNoteBest).length > 0) {
     const store = loadFindNote()
     saveFindNote({ ...store, best: mergeBest(store.best, manifest.findNoteBest) })
+  }
+  if (manifest.chordSwaps.length > 0) {
+    const store = loadChordSwap()
+    saveChordSwap({ ...store, results: mergeResults(store.results, manifest.chordSwaps) })
   }
   if (report.songsAdded + report.songsHere + report.takesAdded + report.routinesAdded > 0) noteLocalChange()
   return report

@@ -129,6 +129,13 @@ const paths = {
       <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
     </>
   ),
+  /** Chord swap: from one to the other and back. */
+  swap: (
+    <>
+      <path d="M4 8.5h15M15 4.5l4 4-4 4" />
+      <path d="M20 15.5H5M9 11.5l-4 4 4 4" />
+    </>
+  ),
   edit: (
     <>
       <path d="M4 20h4L19 9l-4-4L4 16z" />

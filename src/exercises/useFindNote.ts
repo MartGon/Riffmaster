@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { NoteDetector } from '../practice/detector'
-import { loadPracticeSettings } from '../practice/deviceSettings'
-import { MicInput } from '../practice/micInput'
+import type { MicInput } from '../practice/micInput'
 import {
   bestKey,
   buildTargets,
@@ -17,6 +16,7 @@ import {
   type RoundResult,
   saveFindNote,
 } from './findNote'
+import { FIRST_AUDIO_MS, micProblem, openInput, STALLED_MS } from './gameInput'
 
 export type GamePhase = 'setup' | 'opening' | 'count' | 'asking' | 'answered' | 'done'
 
@@ -58,21 +58,6 @@ const COUNT_FROM = 3
 /** How long the answer stays up before the next note, in ms. */
 const ANSWER_MS = 800
 const TICK_MS = 50
-/** With no audio for this long the clock of the game has stopped, so it cannot go on fairly. */
-const STALLED_MS = 1500
-/** The same for the first audio, which takes longer to arrive. */
-const FIRST_AUDIO_MS = 4000
-
-async function openInput(): Promise<MicInput> {
-  const inputId = loadPracticeSettings().inputId
-  try {
-    return await MicInput.open(inputId)
-  } catch (error) {
-    if (!inputId || !(error instanceof DOMException) || error.name !== 'OverconstrainedError') throw error
-    return MicInput.open(null)
-  }
-}
-
 /** Runs a game of Find the note against the chosen audio input. */
 export function useFindNote() {
   const [view, setView] = useState<GameView>(IDLE)
@@ -130,13 +115,7 @@ export function useFindNote() {
       if (mine !== run.current) return
       // Over: leaving for the settings to allow the microphone must not replace this message.
       active.current = false
-      const blocked = error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')
-      setView({
-        ...IDLE,
-        error: blocked
-          ? 'Microphone access was blocked. Allow it for this site in your browser settings, then try again.'
-          : 'Could not open the audio input.',
-      })
+      setView({ ...IDLE, error: micProblem(error) })
       return
     }
     if (mine !== run.current) {

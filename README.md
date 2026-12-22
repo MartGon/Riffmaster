@@ -67,6 +67,10 @@ offline once a song has been opened.
   result as a `.gp` file.
 - **Built-in exercises:** scales in five positions and any key, spider and other finger
   exercises, arpeggios and chord changes.
+- **Chord swap:** choose two chords and a time, and change between them as often as you can.
+  The microphone counts a swap when every note of the other chord rings. Each pair keeps its
+  results, compared as swaps per minute. They stay in the browser they were played in, and
+  are included in backups.
 - **Find online:** opens the search of a tab site; what is downloaded there is added to the
   library by hand. The app never contacts the sites itself.
 - **Opening and sharing files:** once installed, the app can open tab files on a computer

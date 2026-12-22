@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { DrillDialog } from './components/DrillDialog'
 import { EditorPanel } from './components/EditorPanel'
 import { ExerciseDialog } from './components/ExerciseDialog'
+import { ChordSwapDialog } from './components/ChordSwapDialog'
 import { FindNoteDialog } from './components/FindNoteDialog'
 import { FindOnlineDialog } from './components/FindOnlineDialog'
 import { GuitarSetupPicker } from './components/GuitarSetupPicker'
@@ -254,6 +255,7 @@ export default function App() {
   const [newTabOpen, setNewTabOpen] = useState(false)
   const [exercisesOpen, setExercisesOpen] = useState(false)
   const [findNoteOpen, setFindNoteOpen] = useState(false)
+  const [chordSwapOpen, setChordSwapOpen] = useState(false)
   const [findOnlineOpen, setFindOnlineOpen] = useState(false)
   /** The list the library shows; the song whose lists are being changed; the list being renamed. */
   const [libraryList, setLibraryList] = useState<string | null>(null)
@@ -1581,6 +1583,7 @@ export default function App() {
           onNew={() => setNewTabOpen(true)}
           onExercises={() => setExercisesOpen(true)}
           onFindNote={() => setFindNoteOpen(true)}
+          onChordSwap={() => setChordSwapOpen(true)}
           onFindOnline={() => setFindOnlineOpen(true)}
           onBackup={() => setBackup({ file: null })}
           onDelete={(song) => {
@@ -1778,6 +1781,7 @@ export default function App() {
       {findOnlineOpen && <FindOnlineDialog onAdd={openPicker} onClose={() => setFindOnlineOpen(false)} />}
 
       {findNoteOpen && <FindNoteDialog onClose={() => setFindNoteOpen(false)} />}
+      {chordSwapOpen && <ChordSwapDialog onClose={() => setChordSwapOpen(false)} />}
 
       {listsFor && library.songs?.some((song) => song.id === listsFor) && (
         <SongListsDialog

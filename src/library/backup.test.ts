@@ -275,6 +275,10 @@ describe('library backup', () => {
       routines: [{ id: 'r', updatedAt: 1, steps: [] }, { id: 'old', updatedAt: 1, deletedAt: 2, steps: [] }, null],
       recordings: [{ takeId: 't1', songId: 'good', file: 'recordings/none.wav', at: 1 }],
       findNoteBest: { game: 12, bad: -1 },
+      chordSwaps: [
+        { at: 5, chords: ['Am', 'C'], seconds: 60, swaps: 20 },
+        { at: 6, chords: ['Am', 'nothing'], seconds: 60, swaps: 20 },
+      ],
     }
     const blob = writeZip([
       { name: 'riffmaster-backup.json', data: bytes(JSON.stringify(manifest)) },
@@ -282,6 +286,7 @@ describe('library backup', () => {
     ])
     const contents = await readBackup(blob)
     expect(contents.summary).toMatchObject({ songs: 1, takes: 1, routines: 1, recordings: 0 })
+    expect(contents.manifest.chordSwaps.map((item) => item.at)).toEqual([5])
     await restoreBackup(contents)
     const [restored] = await listSongs()
     expect(restored.settings).toMatchObject({ speed: 1, mutedTracks: [1] })

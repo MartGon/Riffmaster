@@ -1144,10 +1144,6 @@ button:disabled {
     justify-content: center;
     padding: 8px 4px;
   }
-
-  .library-head .button.primary {
-    grid-column: span 2;
-  }
 }
 
 @media (max-width: 360px) {
@@ -3401,6 +3397,112 @@ input[type='range'] {
   font-size: 0.9rem;
 }
 
+/* Chord swap: in the same dialog as Find the note, with the two chords side by side. */
+.chord-swap-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.chord-swap-choice,
+.chord-swap-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.chord-swap-choice .field {
+  align-self: stretch;
+}
+
+.chord-swap-choice .chord-diagram {
+  width: auto;
+  height: 96px;
+}
+
+.chord-swap-stage {
+  margin-top: 10px;
+}
+
+.chord-swap-card {
+  padding: 12px 4px 14px;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  opacity: 0.5;
+}
+
+/* The chord to play next. */
+.chord-swap-card[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  opacity: 1;
+}
+
+.chord-swap-card strong {
+  font-size: 2.2rem;
+  line-height: 1.1;
+}
+
+.chord-swap-card .chord-diagram {
+  width: auto;
+  height: 128px;
+}
+
+.chord-swap-status {
+  text-align: center;
+}
+
+.chord-swap-progress {
+  text-align: center;
+}
+
+.chord-swap-progress h3 {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+}
+
+.chord-swap-progress .trend {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+}
+
+.find-note-results .chord-swap-progress {
+  margin-top: 14px;
+}
+
+.chord-swap-slower {
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+}
+
+.chord-swap-others {
+  font-size: 0.9rem;
+}
+
+.chord-swap-others summary {
+  cursor: pointer;
+}
+
+.chord-swap-others ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chord-swap-others li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 3px 0;
+  color: var(--text-muted);
+}
+
 /* Focus moves here so it is not lost; the part itself needs no ring. */
 .find-note-game:focus,
 .find-note-results:focus {
@@ -3451,6 +3553,20 @@ input[type='range'] {
 
   .find-note form .dialog-buttons {
     padding-top: 4px;
+  }
+}
+
+@media (max-height: 480px) {
+  .chord-swap-choice .chord-diagram,
+  .chord-swap-card .chord-diagram {
+    height: 84px;
+  }
+
+  .chord-swap-card {
+    flex-direction: row;
+    justify-content: center;
+    gap: 16px;
+    padding: 6px 4px 10px;
   }
 }
 

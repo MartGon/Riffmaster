@@ -32,6 +32,7 @@ interface Props {
   /** Shows the built-in exercises. */
   onExercises: () => void
   onFindNote: () => void
+  onChordSwap: () => void
   /** Looks for tabs on other sites. */
   onFindOnline: () => void
   /** Opens backing up and restoring the library. */
@@ -102,6 +103,7 @@ export function LibraryView({
   onNew,
   onExercises,
   onFindNote,
+  onChordSwap,
   onFindOnline,
   onBackup,
   plan,
@@ -166,6 +168,10 @@ export function LibraryView({
             <Icon name="target" />
             Find the note
           </button>
+          <button type="button" className="button" disabled={busy} onClick={onChordSwap}>
+            <Icon name="swap" />
+            Chord swap
+          </button>
         </div>
         <p className="hint">Guitar Pro 3 to 8 (.gp, .gpx, .gp5, .gp4, .gp3) and MusicXML</p>
         <div className="library-foot">
@@ -195,6 +201,10 @@ export function LibraryView({
           <button type="button" className="button" disabled={busy} onClick={onFindNote}>
             <Icon name="target" />
             Find the note
+          </button>
+          <button type="button" className="button" disabled={busy} onClick={onChordSwap}>
+            <Icon name="swap" />
+            Chord swap
           </button>
           <button type="button" className="button" disabled={busy} onClick={onFindOnline}>
             <Icon name="search" />
