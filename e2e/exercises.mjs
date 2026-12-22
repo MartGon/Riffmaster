@@ -16,7 +16,8 @@ const flags = ['--autoplay-policy=no-user-gesture-required']
 
 /** Opens the Exercises dialog and sets its selects by name. */
 async function choose(page, values) {
-  await page.click('.library-buttons button:has-text("Exercises")')
+  await page.click('.action-menu button:has-text("Exercises")')
+  await page.click('.action-menu-list button:has-text("Scales and drills")')
   await page.waitForSelector('dialog[open] select[name=exercise]')
   for (const [name, value] of Object.entries(values)) await page.selectOption(`dialog[open] select[name=${name}]`, value)
 }
@@ -159,7 +160,8 @@ async function ui() {
   const small = await phone.newPage()
   await small.goto(process.env.APP_URL ?? 'http://localhost:5199/')
   await small.waitForSelector('.library-empty')
-  await small.tap('.library-buttons button:has-text("Exercises")')
+  await small.tap('.action-menu button:has-text("Exercises")')
+  await small.tap('.action-menu-list button:has-text("Scales and drills")')
   await small.waitForSelector('dialog[open] select[name=exercise]')
   const fits = await small.evaluate(() => {
     const box = document.querySelector('dialog[open]').getBoundingClientRect()

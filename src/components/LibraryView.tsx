@@ -3,6 +3,7 @@ import { allLists, songsInList } from '../library/lists'
 import type { SongProgress } from '../practice/progress'
 import type { Song } from '../library/types'
 import { versionText } from '../lib/version'
+import { ActionMenu } from './ActionMenu'
 import { Icon } from './Icon'
 
 export type LibraryKind = 'all' | 'songs' | 'exercises'
@@ -141,6 +142,19 @@ export function LibraryView({
   const kind = mixed ? wantedKind : 'all'
   const shown = inList.filter((song) => ofKind(song, kind))
 
+  const practiceMenu = (
+    <ActionMenu
+      icon="exercise"
+      label="Exercises"
+      disabled={busy}
+      actions={[
+        { icon: 'exercise', name: 'Scales and drills', detail: 'Scales, finger drills, arpeggios and chord changes, as tabs.', onClick: onExercises },
+        { icon: 'target', name: 'Find the note', detail: 'Learn the neck against the clock.', onClick: onFindNote },
+        { icon: 'swap', name: 'Chord swap', detail: 'Count your changes between two chords.', onClick: onChordSwap },
+      ]}
+    />
+  )
+
   if (songs.length === 0) {
     return (
       <div className="library library-empty">
@@ -160,18 +174,7 @@ export function LibraryView({
             <Icon name="edit" />
             New tab
           </button>
-          <button type="button" className="button" disabled={busy} onClick={onExercises}>
-            <Icon name="exercise" />
-            Exercises
-          </button>
-          <button type="button" className="button" disabled={busy} onClick={onFindNote}>
-            <Icon name="target" />
-            Find the note
-          </button>
-          <button type="button" className="button" disabled={busy} onClick={onChordSwap}>
-            <Icon name="swap" />
-            Chord swap
-          </button>
+          {practiceMenu}
         </div>
         <p className="hint">Guitar Pro 3 to 8 (.gp, .gpx, .gp5, .gp4, .gp3) and MusicXML</p>
         <div className="library-foot">
@@ -194,30 +197,18 @@ export function LibraryView({
           </span>
         </h1>
         <div className="library-buttons">
-          <button type="button" className="button" disabled={busy} onClick={onExercises}>
-            <Icon name="exercise" />
-            Exercises
-          </button>
-          <button type="button" className="button" disabled={busy} onClick={onFindNote}>
-            <Icon name="target" />
-            Find the note
-          </button>
-          <button type="button" className="button" disabled={busy} onClick={onChordSwap}>
-            <Icon name="swap" />
-            Chord swap
-          </button>
-          <button type="button" className="button" disabled={busy} onClick={onFindOnline}>
-            <Icon name="search" />
-            Find online
-          </button>
-          <button type="button" className="button" disabled={busy} onClick={onNew}>
-            <Icon name="edit" />
-            New tab
-          </button>
-          <button type="button" className="button primary" disabled={busy} onClick={onAdd}>
-            <Icon name="plus" />
-            Add files
-          </button>
+          {practiceMenu}
+          <ActionMenu
+            icon="plus"
+            label="Add a tab"
+            primary
+            disabled={busy}
+            actions={[
+              { icon: 'plus', name: 'Add files', detail: 'Guitar Pro or MusicXML, from this device.', onClick: onAdd },
+              { icon: 'search', name: 'Find online', detail: 'Search the tab sites.', onClick: onFindOnline },
+              { icon: 'edit', name: 'New tab', detail: 'Write one from scratch.', onClick: onNew },
+            ]}
+          />
         </div>
       </div>
       {practised && <p className="library-streak">{practised}</p>}

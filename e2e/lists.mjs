@@ -22,7 +22,8 @@ await page.waitForSelector('.library-empty')
 
 // Three exercises make three songs.
 for (const exercise of ['minor-pentatonic', 'spider', 'legato']) {
-  await page.click('.library-buttons button:has-text("Exercises")')
+  await page.click('.action-menu button:has-text("Exercises")')
+  await page.click('.action-menu-list button:has-text("Scales and drills")')
   await page.waitForSelector('dialog[open] select[name=exercise]')
   await page.selectOption('dialog[open] select[name=exercise]', exercise).catch(async () => {
     const first = await page.$eval('dialog[open] select[name=exercise] option:nth-child(2)', (o) => o.value)

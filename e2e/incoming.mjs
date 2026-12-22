@@ -64,12 +64,12 @@ await page.click('text=Library')
 await page.waitForSelector('.songs .song-row')
 for (const width of [1280, 1024, 800, 390, 320]) {
   await page.setViewportSize({ width, height: 800 })
-  // One row where there is room for it, two on a phone.
+  // The two menus always share a row.
   const fits = await page.evaluate((rows) => {
     const buttons = [...document.querySelectorAll('.library-head .button')]
     const tops = new Set(buttons.map((b) => Math.round((b.getBoundingClientRect().top + b.getBoundingClientRect().bottom) / 2 / 8)))
     return document.documentElement.scrollWidth <= innerWidth && buttons.every((b) => b.scrollWidth <= b.clientWidth + 1) && tops.size <= rows
-  }, width > 480 ? 1 : 2)
+  }, 1)
   check(`the library's buttons fit at ${width} px`, fits)
   await page.screenshot({ path: `${out}incoming-library-${width}.png`, clip: { x: 0, y: 0, width, height: 320 } })
 }

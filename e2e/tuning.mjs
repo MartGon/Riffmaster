@@ -48,7 +48,8 @@ const tap = () => {
 }
 
 async function openExercise(page, exercise) {
-  await page.click('.library-buttons button:has-text("Exercises")')
+  await page.click('.action-menu button:has-text("Exercises")')
+  await page.click('.action-menu-list button:has-text("Scales and drills")')
   await page.waitForSelector('dialog[open] select[name=exercise]')
   await page.selectOption('dialog[open] select[name=exercise]', exercise)
   await page.click('dialog[open] button[type=submit]')

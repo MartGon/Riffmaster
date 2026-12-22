@@ -43,7 +43,8 @@ page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 const openDialog = async () => {
   await page.waitForSelector('.library')
-  await page.click('button:has-text("Chord swap")')
+  await page.click('.action-menu button:has-text("Exercises")')
+  await page.click('.action-menu-list button:has-text("Chord swap")')
   await page.waitForSelector('.chord-swap form')
 }
 const select = (n) => `.chord-swap select >> nth=${n}`

@@ -33,7 +33,8 @@ const text = async (page, selector) => ((await page.textContent(selector)) ?? ''
 // One browser: an exercise in the library, a take of it and a routine.
 const first = await newPage()
 check('an empty library offers to restore a backup', (await first.page.$('.library-foot button:has-text("Restore a backup")')) !== null)
-await first.page.click('.library-buttons button:has-text("Exercises")')
+await first.page.click('.action-menu button:has-text("Exercises")')
+await first.page.click('.action-menu-list button:has-text("Scales and drills")')
 await first.page.waitForSelector('dialog[open] select[name=exercise]')
 await first.page.selectOption('dialog[open] select[name=exercise]', 'minor-pentatonic')
 await first.page.click('dialog[open] button[type=submit]')
