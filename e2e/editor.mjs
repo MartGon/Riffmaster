@@ -29,7 +29,8 @@ async function launch({ viewport = { width: 1280, height: 800 }, mobile = false 
 
 async function openSample(page) {
   await page.setInputFiles('input[type=file]', sample)
-  await page.waitForSelector('.tracks .track', { timeout: 30000 })
+  // On a phone the list is in the closed panel.
+  await page.waitForSelector('.tracks .track', { state: 'attached', timeout: 30000 })
   await page.waitForFunction(() => !document.querySelector('.play')?.disabled, null, { timeout: 60000 })
   await page.waitForTimeout(800)
 }

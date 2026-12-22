@@ -40,7 +40,7 @@ check('it has the rest, by name', names.join() === 'Notation,Fretboard,Chords,Fi
 await page.screenshot({ path: `${out}more-menu.png` })
 await page.click('.more-menu button[title="Fretboard"]')
 check('choosing one does it and closes the menu', (await page.waitForSelector('.fretboard').then(() => true)) && !(await isOpen(page)))
-check('More says one is on', (await page.textContent(more)).replace(/\s+/g, ' ').trim() === 'More, on: 1', await page.textContent(more))
+check('More says one is on', (await page.getAttribute(more, 'aria-label')) === 'More, 1 on' && (await page.textContent('.more-on')) === '1', await page.getAttribute(more, 'aria-label'))
 await page.click(more)
 await page.click('.more-menu button[title="Fretboard"]')
 check('and no longer, once off', (await page.textContent(more)) === 'More')

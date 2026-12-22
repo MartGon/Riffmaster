@@ -2,6 +2,7 @@ import type * as alphaTab from '@coderline/alphatab'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getRecording } from '../library/db'
 import type { TakeRecord } from '../library/types'
+import { SongClock } from '../player/songClock'
 import { applyPitch } from '../player/usePlayer'
 
 /** What is heard while listening back: the take, the song as written, or both together. */
@@ -28,14 +29,12 @@ interface PlayerNow {
 
 /**
  * Further apart than this, in seconds, three readings running, the take is
- * moved back in line with the song; further than the second, at once. A
- * busy page reports the song's clock late now and then, and each move is heard.
+ * moved back in line with the song; further than the second, at once. Each
+ * move is heard, so it is not made for less.
  */
 const DRIFT_SEC = 0.06
 const JUMP_SEC = 0.25
 const DRIFT_READINGS = 3
-/** Readings of the song's clock the take is lined up by. */
-const READINGS = 8
 
 interface Run {
   takeId: string
@@ -49,8 +48,7 @@ interface Run {
   songStartMs: number
   /** The pitch the take was played at, when it is not the song's now. */
   pitch: number | null
-  /** (page clock − song clock) of the latest position reports. */
-  anchors: number[]
+  clock: SongClock
   /** Readings in a row that found the take out of line. */
   drifting: number
   /** The bars played under the take, and the section and position they replaced, put back unless changed meanwhile. */
@@ -63,11 +61,6 @@ interface Run {
   started: boolean
   playing: boolean
   unsubscribe: () => void
-}
-
-const median = (values: number[]) => {
-  const sorted = [...values].sort((a, b) => a - b)
-  return sorted[sorted.length >> 1]
 }
 
 const sameRange = (a: alphaTab.synth.PlaybackRange | null, b: alphaTab.synth.PlaybackRange | null) =>
@@ -176,8 +169,8 @@ export function useListenBack(api: alphaTab.AlphaTabApi | null, player: PlayerNo
 
   /** Starts the take where the song is now, or moves it there if it has drifted. */
   const follow = useCallback((run: Run) => {
-    if (run.anchors.length === 0 || !run.buffer) return
-    const songNowMs = performance.now() - median(run.anchors)
+    const songNowMs = run.clock.songMs(performance.now())
+    if (songNowMs === null || !run.buffer) return
     const wanted = (songNowMs - run.songStartMs) / 1000
     // Past its end, the take is over; the song may play on.
     if (wanted >= run.buffer.duration) {
@@ -223,7 +216,7 @@ export function useListenBack(api: alphaTab.AlphaTabApi | null, player: PlayerNo
         startedOffset: 0,
         startedAt: 0,
         songStartMs: 0,
-        anchors: [],
+        clock: new SongClock(),
         drifting: 0,
         range: null,
         pitch: null,
@@ -257,12 +250,11 @@ export function useListenBack(api: alphaTab.AlphaTabApi | null, player: PlayerNo
           }
           // Moved by hand: what was known of the clock no longer holds.
           if (args.isSeek) {
-            run.anchors = []
+            run.clock.reset()
             stopSource(run)
             return
           }
-          run.anchors.push(performance.now() - args.currentTime)
-          if (run.anchors.length > READINGS) run.anchors.shift()
+          run.clock.report(performance.now(), args.currentTime)
           follow(run)
         }
         const onState = (args: alphaTab.synth.PlayerStateChangedEventArgs) => {
