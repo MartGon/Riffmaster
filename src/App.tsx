@@ -75,6 +75,7 @@ import { useChosenRoutine } from './routines/useChosenRoutine'
 import { SIDEWAYS, usePlayer } from './player/usePlayer'
 import { builtInMixes, captureMix, cleanMixes, keepMix, MAX_MIX_NAME, type MixChange, type MixState, type SavedMix, savedChoices } from './player/mixes'
 import { notedBarCounts } from './player/songSize'
+import { useSwipePanel } from './components/useSwipePanel'
 import { usePinchZoom } from './player/usePinchZoom'
 import { type NewRecording, type NewTake, usePractice } from './practice/usePractice'
 import { startSync } from './sync/sync'
@@ -763,6 +764,9 @@ export default function App() {
   }
   const sidebarOpen = narrow ? tracksOpen : sidebarShown
   const drawerOpen = narrow && tracksOpen
+  const body = useRef<HTMLDivElement>(null)
+  // Not while the tab has the whole screen: a brush of the hand would cover it.
+  useSwipePanel(body, sidebar, tracksOpen, setTracksOpen, narrow && inPlayer && ready && !immersive)
   // Escape puts away what is on top: a dialog or a popup menu handles it
   // itself, then the slide-over panel, then the practice panel (which ends a
   // take in progress, as closing it with its button does). The keyboard goes
@@ -1385,6 +1389,7 @@ export default function App() {
           It is hidden without collapsing, because the score cannot be laid
           out in an element that has no width. */}
       <div
+        ref={body}
         className={['body', inPlayer ? '' : 'parked', practiceBusy ? 'locked' : '', editor.state.active ? 'editing' : '', state.isPlaying ? 'playing' : '']
           .filter(Boolean)
           .join(' ')}

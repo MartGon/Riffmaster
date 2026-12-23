@@ -22,7 +22,8 @@ offline once a song has been opened.
   Pressing the tempo offers **Faster on each loop**: with Loop on, plain Play speeds up a
   little each time round, up to a chosen tempo. The panel
   beside the tab (sound, sections, tracks) folds part by part, and ☰ puts it away to give
-  the tab the whole width.
+  the tab the whole width. On a phone it slides over the tab: swipe right on the tab to open
+  it, left to close it.
 - **Play along with the recording:** add an audio file of the song (MP3, M4A, WAV…) in
   Sound and tuning. The app lines it up with the tab bar by bar on its own, and it then
   plays in place of the tab's instruments: it follows the speed (without changing pitch),
