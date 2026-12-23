@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: 'RiffMaster',
   description: 'Play along with guitar tabs.',
   manifest: '/manifest.webmanifest',
-  icons: { icon: { url: '/favicon.svg', type: 'image/svg+xml' }, apple: '/icon-192.png' },
+  icons: { icon: { url: '/favicon.svg', type: 'image/svg+xml' }, apple: { url: '/apple-touch-icon.png', sizes: '180x180' } },
 }
 
 export const viewport: Viewport = {

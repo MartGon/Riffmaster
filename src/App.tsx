@@ -1265,7 +1265,7 @@ export default function App() {
           </>
         ) : (
           <span className="brand">
-            <Icon name="notation" size={20} />
+            <img src="/favicon.svg" alt="" width={24} height={24} />
             RiffMaster
           </span>
         )}
